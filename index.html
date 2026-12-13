@@ -515,44 +515,6 @@ window.addEventListener('hashchange',fromHash);
 window.addEventListener('resize',resize);
 if('ResizeObserver' in window) new ResizeObserver(resize).observe(main);
 fromHash();
-// Optional responsive preview of the same page for verifying the chart layouts.
-if (window === window.top && location.hash === '#screen-check') {
-  const gallery = document.createElement('div');
-  document.getElementById('app').hidden=true;
-  document.body.append(gallery);
-  gallery.style.cssText='padding:10px;background:#26262a;';
-  const bar=document.createElement('div');
-  bar.style.cssText='display:flex;gap:12px;justify-content:center;padding:10px 0';
-  gallery.append(bar);
-  const board=document.createElement('div');
-  gallery.append(board);
-  const sizes=[[430,790],[375,640],[320,500],[814,364],[1024,740]];
-  function renderTest(w,h,detail) {
-    board.replaceChildren();
-    board.style.cssText='display:flex;gap:6px;justify-content:center;align-items:start;flex-wrap:wrap';
-    const scale=Math.min(1,(innerWidth-56)/(w>500?2:3)/w,(innerHeight-90)/(h*(w>500?2.04:1)));
-    songs.forEach((song,i)=>{
-      const holder=document.createElement('div');
-      const frame=document.createElement('iframe');
-      holder.style.cssText='width:'+w*scale+'px;height:'+h*scale+'px';
-      frame.style.cssText='border:0;transform-origin:top left;transform:scale('+scale+');width:'+w+'px;height:'+h+'px';
-      frame.title=song.title;
-      frame.src=location.pathname+route(i,detail);
-      frame.onload=()=>{
-        const doc=frame.contentDocument,root=doc.documentElement;
-        if(root.scrollHeight>h||root.scrollWidth>w)holder.style.outline='3px solid red';
-      };
-      holder.append(frame);board.append(holder);
-    });
-  }
-  for (const [w,h] of sizes) for (const detail of ['quick','full']) {
-    const btn=document.createElement('button');
-    btn.style.cssText='padding:4px 8px;background:#505456;font-size:13px;border-radius:5px';
-    btn.textContent=w+' '+detail;btn.onclick=()=>renderTest(w,h,detail);
-    bar.append(btn);
-  }
-  renderTest(430,790,'quick');
-}
 </script>
 </body>
 </html>
