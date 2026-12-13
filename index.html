@@ -1,114 +1,558 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Trainers IPT, PCC Stand‑Up – 17 Jul 2025</title>
-
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bass charts">
+<title>Bass charts</title>
 <style>
-/* ---------- base look ---------- */
-body{
-  margin:0;
-  padding:24px;
-  font-family:Arial,Helvetica,sans-serif;
-  background:#111;
-  color:#eee;
-  line-height:1.4
-}
-h1,h2{margin:0 0 12px 0;color:#fff}
-h1{font-size:20px}
-h2{font-size:16px}
-hr{border:0;border-top:1px solid #444;margin:20px 0}
-
-/* ---------- tables ---------- */
-table{width:100%;border-collapse:collapse;margin:8px 0 16px 0}
-th,td{padding:6px 8px;border:1px solid #333;font-size:12px}
-th{background:#222}
-tr:nth-child(odd) td{background:#191919}
-
-/* ---------- lists ---------- */
-ul{margin:0 0 16px 20px;padding:0;font-size:13px}
-
-/* ---------- highlight for “E&E” text only ---------- */
-.ee{background:#665500;color:#fff;padding:0 2px;border-radius:2px}
+  :root {
+    color-scheme: dark;
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    background: #000;
+    color: #fff;
+    --mint: #77f5ce;
+    --rule: #2a2d30;
+    --side: clamp(12px, 3.8vw, 52px);
+  }
+  * { box-sizing: border-box }
+  body, h1, h2, p { margin: 0 }
+  body { background: #000 }
+  button, a {
+    font: inherit;
+    color: inherit;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    text-decoration: none;
+    border: 0;
+    background: none;
+  }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 2px }
+  [hidden] { display: none !important }
+  #app {
+    height: 100vh;
+    height: 100dvh;
+    margin: auto;
+    max-width: 1920px;
+    padding: calc(env(safe-area-inset-top, 0px) + clamp(5px,1vh,14px))
+             max(var(--side), env(safe-area-inset-right, 0px))
+             calc(env(safe-area-inset-bottom, 0px) + clamp(5px,1.2vh,14px))
+             max(var(--side), env(safe-area-inset-left, 0px));
+    display: grid;
+    grid-template: "meta mode" auto "title title" auto "charts charts" minmax(0,1fr) "tabs tabs" auto / minmax(0,1fr) auto;
+    align-items: center;
+  }
+  .meta {
+    display: flex;
+    grid-area: meta;
+    align-items: center;
+    gap: .52em;
+    font-size: clamp(12px, 3.1vw, 17px);
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: .09em;
+    color: var(--mint);
+  }
+  .clef { width: 1.85em; height: 1.85em; fill: currentColor }
+  .key {
+    display: flex;
+    align-items: center;
+    gap: .55em;
+    margin-left: .26em;
+    font-size: .88em;
+    color: #b8bfc4;
+  }
+  .key::before { content: ""; height: 1.4em; border-left: 1px solid #3e4144; margin-right: .34em }
+  #tonic { font-size: 1.62em; letter-spacing: -.015em; color: #fff; line-height: 1; display: inline-flex; align-items: baseline }
+  h1 {
+    grid-area: title;
+    line-height: 1.16;
+    letter-spacing: -.035em;
+    font-weight: 730;
+    margin: clamp(4px,.86vh,12px) 0 clamp(10px,1.65vh,20px);
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .modes {
+    grid-area: mode;
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 11px;
+    background: #1c1d21;
+    justify-self: end;
+    font-size: clamp(14px,3.5vw,17px);
+    font-weight: 650;
+  }
+  .modes button {
+    color: #bbc0c6;
+    border-radius: 8px;
+    padding: 0 .75em;
+    min-height: 36px;
+    min-width: 4.3em;
+  }
+  .modes button[aria-pressed="true"] { color: #0a0a0a; background: #f5f6f7 }
+  nav {
+    grid-area: tabs;
+    display: grid;
+    grid-template-columns: 1.16fr .76fr 1.22fr;
+    gap: clamp(5px, 1.6vw, 10px);
+    margin-top: clamp(8px,1.65vh,20px);
+  }
+  nav a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(14px,3.85vw,21px);
+    font-weight: 680;
+    letter-spacing: -.025em;
+    line-height: 1;
+    border-radius: 12px;
+    background: #191b1f;
+    color: #f7f7fb;
+    min-height: clamp(46px,6.45vh,65px);
+    white-space: nowrap;
+    box-shadow: inset 0 0 0 1px #2b2c31;
+  }
+  nav a[aria-current] { color: #041810; background: var(--mint); box-shadow: none }
+  nav a:active, button:active { filter: brightness(.78) }
+  main { grid-area: charts; height: 100%; min-height: 0; min-width: 0; touch-action: pan-y pinch-zoom }
+  article {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    gap: var(--gutter);
+    position: relative;
+    border-block: 1px solid #484b4f;
+  }
+  .column { flex: 1 1 0; display:flex; flex-direction: column; min-width: 0; position: relative }
+  .column + .column::before {
+    content:""; position: absolute; left: calc(-.5 * var(--gutter)); inset-block: 0;
+    border-left: 1px solid var(--rule);
+  }
+  .band {
+    display: grid;
+    grid-template-columns: var(--label-width) 1fr;
+    align-items: center;
+    position:relative;
+    flex: var(--weight) 1 0;
+    min-height: 0;
+  }
+  .band + .band::before { content:""; position: absolute; inset: 0 0 auto; border-top: 1px solid var(--rule) }
+  h2 {
+    color: var(--tone);
+    font-weight: 700;
+    font-size: var(--label-font);
+    line-height: 1.1;
+    letter-spacing: -.022em;
+    white-space: nowrap;
+  }
+  .lines { display: flex; flex-direction: column; justify-content: center; min-width: 0 }
+  .phrase {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: var(--leading);
+    font-weight: 700;
+    font-size: var(--note-font);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .note, .repeat {
+    width: var(--cell);
+    display: inline-flex;
+    align-items: baseline;
+    flex: none;
+    justify-content: center;
+    letter-spacing: -.035em;
+    white-space: nowrap;
+  }
+  .split { margin-left: var(--breath) }
+  .alteration { margin-left: .033em; height: .72em; width: .345em; color: inherit; overflow: visible; flex: none }
+  .sharp { height: .63em; width: .38em; align-self:center }
+  .repeat {
+    color: var(--tone);
+    font-size: .715em;
+    font-weight: 700;
+    letter-spacing: -.045em;
+  }
+  .visually-hidden {
+    width:1px; height:1px; padding:0; position:absolute; overflow:hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  @media (max-height: 690px) and (orientation:portrait) {
+    .modes button { min-height: 32px }
+    h1 { margin: 4px 0 8px }
+    nav { margin-top: 7px }
+    nav a { min-height: 43px }
+  }
+  @media (orientation:landscape) {
+    #app {
+      --side: clamp(12px,2.3vw,48px);
+      grid-template: "meta tabs mode" auto "title tabs mode" auto "charts charts charts" minmax(0,1fr) / minmax(0,1fr) auto auto;
+      column-gap: clamp(8px,2vw,34px);
+      justify-content:space-between;
+    }
+    .meta { font-size: clamp(10px,1.15vw,15px) }
+    h1 { margin: .12em 0 0 }
+    .modes { font-size:clamp(12px,1.36vw,17px); margin: 0 }
+    nav { margin: 0; width: min(38.8vw,610px); gap: clamp(4px,.65vw,12px) }
+    nav a { min-height:clamp(40px, 5.7vh, 62px); font-size:clamp(12px,1.48vw,21px); border-radius:10px }
+    main { padding-top: clamp(6px,1.75vh,22px) }
+    .modes button { min-height:clamp(34px,5vh,56px) }
+  }
+  @media (orientation:landscape) and (max-height:520px) {
+    .meta .instrument { display:none }
+    .key { margin:0 }
+    .key::before { content:none }
+    .modes button { min-width: 3.65em; padding:0 .4em }
+    .meta {font-size: 10px}
+    h1 {margin-top:1px}
+  }
 </style>
 </head>
 <body>
+<div id="app">
+  <div class="meta">
+    <svg class="clef" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M3 13C3 6.6 7.8 3 13 3c6.1 0 10 4.2 10 10.1 0 8.1-8 14.1-19.7 17l-.45-1.65C12 24.95 17.3 19.8 17.3 12.4c0-5.15-1.91-7.54-5.2-7.54-3 0-5.38 1.95-6 4.51A4.66 4.66 0 0 1 12 13.51c0 2.53-2.02 4.5-4.53 4.5C4.91 18.01 3 15.84 3 13Z"/>
+      <circle cx="28.2" cy="9" r="2.06"/><circle cx="28.2" cy="17.3" r="2.06"/>
+    </svg>
+    <span class="instrument">Bass</span>
+    <span class="key">Key <strong id="tonic"></strong></span>
+  </div>
+  <h1 id="song-title" aria-live="polite"></h1>
+  <div class="modes" role="group" aria-label="Chart detail">
+    <button type="button" data-mode="quick" title="Main bass patterns">Quick</button>
+    <button type="button" data-mode="full" title="All changes in song order">Full</button>
+  </div>
+  <main aria-labelledby="song-title"></main>
+  <nav aria-label="Songs">
+    <a href="#thank-you-jesus" aria-label="Thank You Jesus for the Blood">Thank You</a>
+    <a href="#joy">Joy</a>
+    <a href="#let-us-adore">Let Us Adore</a>
+  </nav>
+</div>
+<noscript>Enable JavaScript to display the three bass charts.</noscript>
+<script>
+'use strict';
+// One array per section. Double spacing groups phrases. ×N means N total passes.
+const bloodVerse = 'Bb A G  Eb D F';
+const bloodTail = ['G F G F  Eb D Eb F', 'G Eb Bb F  Bb'];
+const bloodBridge = ['Bridge', 'Eb F G D ×3', 'Eb F G F'];
+const joyInterlude = 'G A F# B A  G A D E';
+const adoreVerse = ['F D Eb Bb C','F G A Bb','F G D Eb  Bb C Bb C','F G A Bb'];
+const walkDown = ['F E D C  Bb A G','F E D C  Bb A G C'];
+const adoreBridge = ['Bridge',...walkDown,'F Bb A G  F E C',...walkDown];
+const adoreLast = ['Final chorus','F G A Bb','F G A Bb C ×2','F G A Bb'];
+const adoreIntro = ['Intro','F G A Bb ×2'];
+const adoreSecond = ['Chorus 2','F G A Bb C','G A Bb','F G A Bb ×3','G F E'];
+const songs = [
+  {
+    id:'thank-you-jesus', title:'Thank You Jesus for the Blood', key:'Bb',
+    quick:[
+      ['Intro + verse','Bb A G Eb','D F Bb'],
+      ['Chorus','Bb Eb Bb','G A Bb','G F G F','Eb D Eb F','G Eb Bb F Bb'],
+      bloodBridge,
+      ['Outro','Eb F G E','F Bb D Eb','Bb F Bb']
+    ],
+    full:[
+      ['Intro',bloodVerse],
+      ['Verse 1',bloodVerse,'Bb A G  Eb D Bb F',bloodVerse,'Bb A G  Eb D F  Bb A'],
+      ['Chorus 1','Bb D Eb Bb  G A Bb',...bloodTail],
+      ['Verse 2',bloodVerse,'Bb A G  Eb D F  Bb A'],
+      ['Chorus 2','Bb Eb Bb  G A Bb',...bloodTail],
+      bloodBridge,
+      ['Final chorus','Bb A Bb Eb Bb A  G A Bb',...bloodTail],
+      ['Outro','Eb F G E  F Bb D Eb','Bb F Bb']
+    ]
+  },
+  {
+    id:'joy', title:'Joy', key:'D',
+    quick:[
+      ['Intro','D'],
+      ['Verse','D G B A ×3','G F# G B A'],
+      ['Chorus','D E B F# G','D E D B F# G'],
+      ['Bridge','G A F# B','G A D E'],
+      ['Tag','E F# G A D'],
+      ['Hits','E B G D ×2'],
+      ['Interlude','G A F# B A','G A D E'],
+      ['Refrain','G A F# B','G A D E'],
+      ['Outro','A D B G','E A D','E F# G B A','F# A D A'],
+      ['Ending','D G']
+    ],
+    full:[
+      ['Intro + vamp','D  E B F# G'],
+      ['Verse 1','D G B A ×3','G F# G B A'],
+      ['Chorus 1','D E B F# G','D E D B F# G'],
+      ['Bridge','D G A F# B  G A D E','G A F# B D  G A D E','G A F# B A  G A D E','G A F# B  G A D E'],
+      ['Tag','G A D A'],
+      ['Verse 2','D F# G B A'],
+      ['Chorus 2','D E B F# G','D E A D G'],
+      ['Bridge','E D C# B  F# G A D','E G A D B  D G A D'],
+      ['Tag','E F# G A D','G D A G A D'],
+      ['Hits','E B G D ×2'],
+      ['Interlude',joyInterlude],
+      ['Refrain 1','D G A F# A  D G A D','G A F# B  G A D','G A F# A  G A D F#','D G A F# B  D G E A D'],
+      ['Refrain 2','G E A F# B  G A D E'],
+      ['Final bridge','G A F# B  G F#','D E G F# G A'],
+      ['Outro','A D B G  E A D','E F# G B  A F# A D A'],
+      ['Ending hits','D G']
+    ]
+  },
+  {
+    id:'let-us-adore', title:'Let Us Adore', key:'F',
+    quick:[
+      adoreIntro,
+      ['Verses','F D Eb Bb C','F G A Bb','F G D Eb','Bb C Bb C','F G A Bb'],
+      ['Chorus 1','F G A Bb ×5'],
+      adoreSecond,
+      adoreBridge,
+      adoreLast,
+      ['Outro','F G A Bb  F G E D','F A Bb C  F G D Bb']
+    ],
+    full:[
+      adoreIntro,['Verse 1',...adoreVerse],['Chorus 1','F G A Bb ×5'],
+      ['Verse 2',...adoreVerse],adoreSecond,adoreBridge,adoreLast,
+      ['Outro','F G A Bb  F G E D','F A Bb C  F G D Bb']
+    ]
+  }
+];
+const main = document.querySelector('main');
+const heading = document.getElementById('song-title');
+const key = document.getElementById('tonic');
+const tabs = [...document.querySelectorAll('nav a')];
+const modes = [...document.querySelectorAll('[data-mode]')];
+let current = 0, mode = 'quick';
+const panels = songs.map((song,i) => {
+  const panel = document.createElement('article');
+  panel.id = 'chart-' + song.id;
+  panel.setAttribute('aria-label', song.title);
+  panel.hidden = true;
+  main.append(panel);
+  tabs[i].setAttribute('aria-controls',panel.id);
+  return panel;
+});
 
-<h1>Trainers IPT – PCC Stand‑Up&nbsp;Summary (17 Jul 2025)</h1>
-
-<!-- ------------------------------------------------------------------ -->
-<hr>
-<h2>Fleet Stop‑Work / Repair Plan (F‑Series)</h2>
-<table>
-<thead>
-<tr><th>Tail No.</th><th>Phase &amp; Progress</th><th>Blocking&nbsp;Item(s)</th><th>Next&nbsp;Step / ETA</th></tr>
-</thead>
-<tbody>
-<tr><td><b>6F26</b></td><td>Work stopped pending <b>AF‑107</b> disposition.</td><td>Photos/measurements still being gathered for engineering submittal.</td><td>Resume tasks once AF‑107 approved (date TBD).</td></tr>
-<tr><td><b>6F27</b></td><td>Cosmetic touch‑ups underway.</td><td>Decide whether to raise 107 or fix locally.</td><td>FST to advise; team leaning toward in‑house touch‑up, then QA buy‑off.</td></tr>
-<tr><td><b>6F28</b></td><td>Airframe repair in work (frame‑tube).</td><td>Two heat‑treat cycles remaining in the 32‑day repair plan.</td><td>Target <i>next‑week</i> transfer to assembly if schedule holds.</td></tr>
-</tbody>
-</table>
-
-<!-- ------------------------------------------------------------------ -->
-<hr>
-<h2>Production Flow (C‑Series)</h2>
-<table>
-<thead>
-<tr><th>Tail No.</th><th>Day / Plan Position</th><th>Key Work Today</th><th>Open Risks / Delays</th></tr>
-</thead>
-<tbody>
-<tr><td><b>6C47</b></td><td>Ground‑check (post‑repair).</td><td>Aileron replaced; AC re‑rigged; <b>engine RQ</b> in progress.</td><td>Engine build‑up &amp; test‑cell run add ≈ 3–4 days before flight‑test hand‑off.</td></tr>
-<tr><td><b>6C49</b></td><td>Final assembly (on Friday deadline).</td><td>Machinists correcting a tight‑tolerance fit; minor recessed‑panel re‑install follows.</td><td>Holding to 18 Jul finish if machining wraps today; no skin issues expected.</td></tr>
-<tr><td><b>6C50</b></td><td>Final stage, <b>DCD = 25 Jul</b>.</td><td>Wash &amp; sand started overnight; tracking on schedule.</td><td>None reported.</td></tr>
-<tr><td><b>6C54</b></td><td>Assembly complete; 09:00 transfer today.</td><td>Engine run + outboard‑wing balance finishing this morning.</td><td>None; QA to sign paperwork on completion.</td></tr>
-<tr><td><b>6C55</b></td><td>Day 10/36, –77 days overall.</td><td>Horizontal stab install; 7 artisans on job.</td><td>No blockers—focus is schedule recovery.</td></tr>
-<tr><td><b>6C56</b></td><td>Day 17/35, –60 days.</td><td>Rudder‑trim, elevator‑sensor, aileron‑rig, cockpit build‑up.</td><td>Cowling slight mis‑align may slip work to next week; team to review mid‑week.</td></tr>
-<tr><td><b>6C57</b></td><td>Wing‑swap re‑assembly.</td><td>Single tech installing back‑shop parts; TEI/NDI on old wing raised.</td><td>Missing bell‑crank lever (8 hr) being fabricated; ETA to strip once re‑assembly closes.</td></tr>
-<tr><td><b>6C58</b></td><td>Heavy wing work (priority <i>this‑year</i> jet).</td><td>B‑shift working ribs; early ship for ribs #16 &amp; #18 confirmed <b>23 Jul</b>.</td><td>Multiple RQs in queue; IPT watching part flow closely.</td></tr>
-<tr><td><b>6C59</b></td><td>Rolled to ground‑check <b>today</b> (Day 1).</td><td>Full systems run planned “one‑shot” today.</td><td>QA monitoring; none outstanding.</td></tr>
-<tr><td><b>6C60</b></td><td>Repair finishing; planned <b>10:00 transfer today</b>.</td><td>NDI complete; rudder trim‑tab installed &amp; ready for balance.</td><td>Heat‑treated skin panel arrival moved to 23 Jul but not stopping transfer.</td></tr>
-<tr><td><b>6C61</b></td><td>Day 6/31, –42 days.</td><td>Vertical‑tail kept upright; forward‑frame doubler out at heat‑treat (due 18 Jul).</td><td>“911” manpower call placed; watching for doubler return.</td></tr>
-<tr><td><b>6C62</b></td><td>Heavy repair, major part waits.</td><td>Wing work on B‑shift; O&amp;As in progress.</td><td>Speed‑brake 03 Oct 25, flap 03 Dec 25, lower cowling 22 May 26 on long lead; aircraft vertical &amp; effectively in storage.</td></tr>
-<tr><td><b>6C63</b></td><td>Heavy repair, good shape.</td><td>Wing on B‑shift; fuselage held.</td><td>None significant; progressing better than 62.</td></tr>
-<tr><td><b>6C64</b></td><td>Heavy repair, manpower‑limited.</td><td>Skins removed; Rib‑1 kit ready but no crew available.</td><td>Work stopped until resources free up.</td></tr>
-<tr><td><b>6C65</b></td><td>Induction/teardown.</td><td>Skins peeling for <span class="ee">E&amp;E</span> inspection.</td><td>Await <span class="ee">E&amp;E</span> findings; no issues yet.</td></tr>
-<tr><td><b>6C66</b></td><td>Awaiting start (Rib‑1 repair).</td><td>Not yet touched—crew prioritized elsewhere.</td><td>Will begin once higher‑priority tails clear.</td></tr>
-<tr><td><b>6C67</b></td><td>Not inducted.</td><td>Pre‑planning only; possible Rib‑11 concern noted.</td><td>Will enter flow after 66; parts being pre‑staged.</td></tr>
-</tbody>
-</table>
-
-<!-- ------------------------------------------------------------------ -->
-<hr>
-<h2>Cross‑Team / Support Highlights</h2>
-<ul>
-<li><b>Structures (3S)</b> – Three flaps condemned; replacements on order.</li>
-<li><b>Machine Shop</b> – Critical to 6C49 fit fix &amp; 6C62 wing tasks; requests queued.</li>
-<li><b>Paint / Strip</b> – 6C72 in strip (<i>ETA 23 Jul</i>); 6C57 next up.</li>
-<li><b>Supply Wins</b> – Blanket for 6C52 arrived early; ribs 16/18 for 6C58 expedited to 23 Jul; 6C60 frame‑cap delivered in time for today’s transfer.</li>
-<li><b>Major Constraints</b> – Long‑lead parts on 6C62 and AF‑107 hold on 6F26 remain schedule drivers.</li>
-</ul>
-
-<!-- ------------------------------------------------------------------ -->
-<hr>
-<h2>Action Items Recap</h2>
-<table>
-<thead>
-<tr><th>Item</th><th>Owner</th><th>Due / Follow‑up</th></tr>
-</thead>
-<tbody>
-<tr><td>Gather photos/measurements &amp; submit <b>AF‑107</b> for 6F26</td><td>Airframes lead</td><td>ASAP</td></tr>
-<tr><td>Decide 107 vs. local touch‑up for 6F27 cosmetics</td><td>FST + QA</td><td>Next daily stand‑up</td></tr>
-<tr><td>Complete machinist C/B fit – 6C49</td><td>Machine Shop</td><td>18 Jul</td></tr>
-<tr><td>Bell‑crank lever fabrication – 6C57</td><td>Sheet‑metal</td><td>+8 hrs</td></tr>
-<tr><td>Heat‑treated frame doubler return – 6C61</td><td>Heat‑treat vendor</td><td>18 Jul</td></tr>
-<tr><td>Ribs #16 &amp; #18 delivery – 6C58</td><td>Supply</td><td>23 Jul</td></tr>
-<tr><td>Heat‑treated skin panel delivery – 6C60</td><td>Supply</td><td>23 Jul</td></tr>
-<tr><td>Secure machinist support for 6C62 wing</td><td>Prod. Control</td><td>This week</td></tr>
-<tr><td>Allocate crew for Rib‑1 repairs – 6C64/66</td><td>IPT Schedulers</td><td>When manpower frees (watch‑list)</td></tr>
-</tbody>
-</table>
-
+function tone(label) {
+  if (/chorus/i.test(label)) return '#ffcb74';
+  if (/bridge|refrain/i.test(label)) return '#c7adff';
+  if (/intro|verse/i.test(label)) return 'var(--mint)';
+  if (/hits|tag/i.test(label)) return '#ff9e91';
+  return '#90cbff';
+}
+// Draw consistent, high-contrast accidentals even on phones without a music font.
+function pitch(note) {
+  if (note.length===1) return note;
+  const sharp = note[1]==='#';
+  const mark = sharp
+    ? '<path d="M5 3v24M13 1v24M1 12l16-5M1 21l16-5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>'
+    : '<path d="M1 0h3.4v15.3c4.9-4.9 11.4-3.7 11.4 2.6C15.8 23 10 28.1 1 32ZM4.4 19v8.4c5.2-3.3 7-6.1 7-8.9 0-3.3-3.5-3.1-7 .5Z" fill="currentColor" fill-rule="evenodd"/>';
+  return note[0]+'<span class="visually-hidden">'+(sharp?'♯':'♭')+'</span>'+
+    '<svg class="alteration'+(sharp?' sharp':'')+'" aria-hidden="true" viewBox="'+(sharp?'0 0 18 28':'0 0 16 32')+'">'+mark+'</svg>';
+}
+function section(row, bonus) {
+  const [name,...lines] = row;
+  const band = document.createElement('section');
+  band.className = 'band';
+  band.style.setProperty('--tone',tone(name));
+  band.style.setProperty('--weight',lines.length + bonus);
+  const label = document.createElement('h2');
+  label.textContent = name;
+  const box = document.createElement('div');
+  box.className='lines';
+  for (const line of lines) {
+    const phrase = document.createElement('div');
+    phrase.className='phrase';
+    line.split('  ').forEach((part,group) => {
+      part.split(' ').forEach((token,i) => {
+        const el = document.createElement('span');
+        const repeat = token.startsWith('×');
+        el.className = (repeat?'repeat':'note') + (group && !i?' split':'');
+        if (repeat) el.textContent = token;
+        else {
+          el.dataset.note = token;
+          el.innerHTML = pitch(token);
+        }
+        phrase.append(el,document.createTextNode(' '));
+      });
+    });
+    box.append(phrase);
+  }
+  band.append(label,box);
+  return band;
+}
+const sum = arr => arr.reduce((a,b)=>a+b,0);
+const clamp = (low,value,high) => Math.max(low,Math.min(value,high));
+function partition(weights) {
+  let cut=1, diff=Infinity;
+  for (let k=1;k<weights.length;k++) {
+    const d = Math.abs(sum(weights.slice(0,k))-sum(weights.slice(k)));
+    if (d < diff) { diff=d; cut=k }
+  }
+  return cut;
+}
+function fit() {
+  const panel = panels[current], song = songs[current], rows=song[mode];
+  const wide = matchMedia('(orientation:landscape)').matches;
+  const maxTitle = wide ? clamp(16,innerHeight*.041,34) : clamp(21,innerWidth*.068,39);
+  heading.style.fontSize = maxTitle+'px';
+  if (heading.scrollWidth>heading.clientWidth)
+    heading.style.fontSize = maxTitle*(heading.clientWidth-2)/heading.scrollWidth+'px';
+  const width=panel.clientWidth, height=panel.clientHeight;
+  if (!width || !height) return;
+  const bonus = mode==='quick' ? .52 : .35;
+  const weights = rows.map(r=>r.length-1+bonus);
+  const cut = partition(weights);
+  const two = width/height > 1.08 && width>=470;
+  const columns = two?[rows.slice(0,cut),rows.slice(cut)]:[rows];
+  const gutter = two?clamp(20,width*.044,80):0;
+  const colWidth = (width-gutter)/columns.length;
+  const maxSlots = Math.max(...rows.flatMap(([, ...parts]) =>
+    parts.map(p => p.trim().split(/ +/).length + (p.split('  ').length-1)*.32)));
+  const tallest = Math.max(...columns.map(col=>sum(col.map(r=>r.length-1+bonus))));
+  const leading = (height-.6)/tallest;
+  const longLabels=mode==='full'||current!==1;
+  const labelWidth=colWidth*(longLabels ? .246 : .23);
+  const cell = (colWidth-labelWidth-1)/maxSlots;
+  const note = Math.min(leading*.90,cell*(song.key==='D' ? .79 : .80),94);
+  const labelSize = Math.min(clamp(12,note*.65,30),leading*.97,colWidth*.052);
+  const vars = {
+    '--note-font':note,'--leading':leading,'--cell':cell,'--breath':cell*.32,
+    '--label-width':labelWidth,'--label-font':labelSize,'--gutter':gutter
+  };
+  Object.entries(vars).forEach(([prop,val])=>panel.style.setProperty(prop,val+'px'));
+  const signature=mode+'-'+columns.length;
+  if (panel.dataset.layout!==signature) {
+    panel.replaceChildren(...columns.map(list=>{
+      const col=document.createElement('div');
+      col.className='column';
+      list.forEach(row=>col.append(section(row,bonus)));
+      return col;
+    }));
+    panel.dataset.layout=signature;
+  }
+  // Keep wide labels clear of the first note without shrinking the other labels.
+  const labels=[...panel.querySelectorAll('h2')];
+  labels.forEach(el=>el.style.fontSize='');
+  const sizes=labels.map(el=>{
+    const range=document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect().width;
+  });
+  labels.forEach((el,i)=>{
+    if (sizes[i]>labelWidth-3) el.style.fontSize=labelSize*(labelWidth-3)/sizes[i]+'px';
+  });
+}
+function route(index,detail) { return '#'+songs[index].id+(detail==='full'?'/full':'') }
+function show(index,detail,updateURL=true) {
+  current=(index+songs.length)%songs.length;
+  mode=detail;
+  const song=songs[current];
+  heading.textContent=song.title;
+  key.innerHTML=pitch(song.key);
+  document.title=song.title+' · Bass in '+song.key.replace('b','♭');
+  tabs.forEach((tab,i)=>{
+    tab.setAttribute('href',route(i,mode));
+    if(i===current) tab.setAttribute('aria-current','page');
+    else tab.removeAttribute('aria-current');
+    panels[i].hidden=i!==current;
+  });
+  modes.forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.mode===mode));
+  fit();
+  if(updateURL) {
+    const hash=route(current,mode);
+    try {history.replaceState(null,'',hash)} catch {location.hash=hash}
+  }
+}
+function fromHash() {
+  const [id,detail]=location.hash.slice(1).split('/');
+  const i=songs.findIndex(song=>song.id===id);
+  show(i<0?0:i,detail==='full'?'full':'quick',false);
+}
+tabs.forEach((tab,i)=>tab.addEventListener('click',event=>{
+  if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey) return;
+  event.preventDefault();
+  show(i,mode);
+}));
+modes.forEach(btn=>btn.addEventListener('click',()=>show(current,btn.dataset.mode)));
+window.addEventListener('keydown',event=>{
+  if(event.altKey||event.ctrlKey||event.metaKey) return;
+  if(event.key==='ArrowRight'||event.key==='ArrowLeft') {
+    event.preventDefault();
+    show(current+(event.key==='ArrowRight'?1:-1),mode);
+    if(document.activeElement.closest('nav')) tabs[current].focus({preventScroll:true});
+  } else if (/^[123]$/.test(event.key)) show(Number(event.key)-1,mode);
+});
+let start=null;
+main.addEventListener('touchstart',event=>{
+  start=event.touches.length===1 ? event.touches[0] : null;
+},{passive:true});
+main.addEventListener('touchcancel',()=>start=null,{passive:true});
+main.addEventListener('touchend',event=>{
+  if(!start) return;
+  const dx=event.changedTouches[0].clientX-start.clientX;
+  const dy=event.changedTouches[0].clientY-start.clientY;
+  start=null;
+  if(Math.abs(dx)>Math.max(54,main.clientWidth*.13) && Math.abs(dx)>2*Math.abs(dy) &&
+    (!window.visualViewport || visualViewport.scale<=1.01))
+    show(current+(dx<0?1:-1),mode);
+},{passive:true});
+let frame;
+function resize(){
+  cancelAnimationFrame(frame);
+  frame=requestAnimationFrame(fit);
+}
+window.addEventListener('hashchange',fromHash);
+window.addEventListener('resize',resize);
+if('ResizeObserver' in window) new ResizeObserver(resize).observe(main);
+fromHash();
+// Optional responsive preview of the same page for verifying the chart layouts.
+if (window === window.top && location.hash === '#screen-check') {
+  const gallery = document.createElement('div');
+  document.getElementById('app').hidden=true;
+  document.body.append(gallery);
+  gallery.style.cssText='padding:10px;background:#26262a;';
+  const bar=document.createElement('div');
+  bar.style.cssText='display:flex;gap:12px;justify-content:center;padding:10px 0';
+  gallery.append(bar);
+  const board=document.createElement('div');
+  gallery.append(board);
+  const sizes=[[430,790],[375,640],[320,500],[814,364],[1024,740]];
+  function renderTest(w,h,detail) {
+    board.replaceChildren();
+    board.style.cssText='display:flex;gap:6px;justify-content:center;align-items:start;flex-wrap:wrap';
+    const scale=Math.min(1,(innerWidth-56)/(w>500?2:3)/w,(innerHeight-90)/(h*(w>500?2.04:1)));
+    songs.forEach((song,i)=>{
+      const holder=document.createElement('div');
+      const frame=document.createElement('iframe');
+      holder.style.cssText='width:'+w*scale+'px;height:'+h*scale+'px';
+      frame.style.cssText='border:0;transform-origin:top left;transform:scale('+scale+');width:'+w+'px;height:'+h+'px';
+      frame.title=song.title;
+      frame.src=location.pathname+route(i,detail);
+      frame.onload=()=>{
+        const doc=frame.contentDocument,root=doc.documentElement;
+        if(root.scrollHeight>h||root.scrollWidth>w)holder.style.outline='3px solid red';
+      };
+      holder.append(frame);board.append(holder);
+    });
+  }
+  for (const [w,h] of sizes) for (const detail of ['quick','full']) {
+    const btn=document.createElement('button');
+    btn.style.cssText='padding:4px 8px;background:#505456;font-size:13px;border-radius:5px';
+    btn.textContent=w+' '+detail;btn.onclick=()=>renderTest(w,h,detail);
+    bar.append(btn);
+  }
+  renderTest(430,790,'quick');
+}
+</script>
 </body>
 </html>
-```
