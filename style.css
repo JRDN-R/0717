@@ -73,6 +73,10 @@ input::placeholder,textarea::placeholder{color:#858e9d;opacity:1}
 #format span{white-space:pre}
 .form{padding:13px var(--pad) 21px}
 .rowtitle{margin-bottom:8px}
+.msgHeading{display:flex;align-items:center;gap:9px;flex-wrap:wrap;row-gap:0}
+#originals{color:#065ebd;font-size:13px;letter-spacing:-.01em;min-height:36px}
+#combine{color:var(--blue)}
+.item.combined p{-webkit-line-clamp:4}
 .rowtitle .flex{gap:2px;margin-right:-8px}
 .rowtitle svg{width:17px}
 textarea,.namefield input,.dates input{display:block;width:100%;border:1px solid #d9dee7;border-radius:11px;background:#fff;outline:none;transition:border .15s,box-shadow .15s;padding:11px 13px;font-size:16px;font-weight:420;letter-spacing:-.012em}
@@ -99,6 +103,17 @@ input::-webkit-date-and-time-value{text-align:left}
 dialog{border:none;border-radius:20px;padding:21px;width:min(410px,calc(100% - 30px));max-height:90dvh;box-shadow:0 18px 80px #10244e37;color:var(--ink)}
 dialog::backdrop{background:#16233752;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 dialog p{font-size:14px;color:var(--gray);line-height:1.55;margin:9px 0 20px}
+#groupDialog{width:min(460px,calc(100% - 26px))}
+#groupInfo{margin:4px 0 13px}
+#groupRows{display:grid;gap:10px;max-height:44dvh;overflow:auto;overscroll-behavior:contain}
+.sourceRow{display:flex;align-items:center;gap:10px;font-size:15px}
+.sourceRow input{flex:none;width:19px;height:19px;accent-color:var(--blue);margin:1px}
+.sourceRow time{display:block;font-size:12px;color:var(--gray);margin-bottom:3px;font-variant-numeric:tabular-nums}
+.sourceRow span{display:block;background:#f0f1f5;border-radius:15px;white-space:pre-wrap;padding:9px 13px;overflow-wrap:anywhere;min-width:0}
+.sourceRow input:checked+span{background:#eaf3ff}
+#joinedBox label{display:block;font-weight:560;margin:14px 0 6px;font-size:14px}
+#joined{height:112px}
+#groupAction{margin-top:18px}
 .menu,.check{min-height:52px;display:flex;width:100%;border-top:1px solid var(--rule);font-size:15px;font-weight:500}
 .menu{justify-content:flex-start;gap:12px;color:#115dbe}
 .danger,#delete:hover{color:#cc313e}
@@ -174,6 +189,8 @@ progress{width:100%;accent-color:var(--blue)}
  .mast .primary{padding-inline:10px}
 }
 @media(max-width:349px){
+ .msgHeading{align-items:start;flex-direction:column}
+ #originals{min-height:26px}
  h1{font-size:17px}h1 img{width:26px}
  .actions .btn svg,#project+button svg{display:none}
  .links{gap:7px}.contactrow{gap:10px}

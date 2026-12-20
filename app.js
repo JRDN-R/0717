@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const each = (sel, cb) => document.querySelectorAll(sel).forEach(cb);
 const icons = {
+ combine:'M4 4h4v3a5 5 0 0 0 5 5h7M4 20h4v-3a5 5 0 0 1 5-5m3-4 4 4-4 4',
  folder:'M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v1M3 7v11a2 2 0 0 0 2 2h14l3-11H6L3 19',
  archive:'M5 8h14v12H5zM3 4h18v4H3zM10 12h4',
  download:'M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
@@ -44,18 +45,23 @@ function parse(raw){
  const src=JSON.parse(raw);
  if(!src||src.version!==1||!Array.isArray(src.messages)||!src.messages.length||src.messages.length>300||
    (src.related && (!Array.isArray(src.related)||src.related.length>100))||!photoOK(src.photo||''))throw Error('Choose a Bubble Studio project file.');
- function row(m){
+ function row(m,part=false){
   if(typeof m?.text!=='string'||m.text.length>1000||!photoOK(m.photo??''))throw Error('This file contains an invalid message.');
   const v={text:m.text,date:/^\d{4}-\d{2}-\d{2}$/.test(m.date)?m.date:'',time:/^([01]\d|2[0-3]):[0-5]\d$/.test(m.time)?m.time:''};
   if(typeof m.name==='string')v.name=m.name.slice(0,50);
   if(typeof m.photo==='string')v.photo=m.photo;
   if(typeof m.note==='string')v.note=m.note.slice(0,40);
   if(typeof m.link==='string'&&m.link.startsWith('https://'))v.link=m.link.slice(0,1000);
+  if(m.parts!==undefined){
+   if(part||!Array.isArray(m.parts)||m.parts.length<2||m.parts.length>300)throw Error('Invalid original messages.');
+   v.parts=m.parts.map(x=>row(x,true));
+  }
   return v;
  }
  const p={...fresh(),name:String(src.name??'').slice(0,50),photo:src.photo||'',shape:src.shape==='square'?'square':'tight',
    side:src.side==='right'?'right':'left',showName:src.showName!==false,showPhoto:src.showPhoto!==false,showTime:src.showTime!==false,
-   messages:src.messages.map(row),related:(src.related||[]).map(row),includeRelated:!!src.includeRelated,
+   messages:src.messages.map(m=>row(m)),related:(src.related||[]).map(m=>row(m)),includeRelated:!!src.includeRelated,
+   combinedVersion:Number.isSafeInteger(src.combinedVersion)?src.combinedVersion:0,
    collection:typeof src.collection==='string'?src.collection.slice(0,60):'',sample:!!src.sample};
  if(Number.isInteger(src.selected)&&src.selected>=0&&src.selected<p.messages.length+(p.includeRelated?p.related.length:0))p.selected=src.selected;
  return p;
@@ -63,11 +69,36 @@ function parse(raw){
 async function unlock(token){
  const decode=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
  const key=await crypto.subtle.importKey('raw',decode(token),'AES-GCM',false,['decrypt']);
- const response=await fetch('./collection.txt?v=1',{credentials:'omit'});
+ const response=await fetch('./collection.txt?v=2',{credentials:'omit'});
  if(!response.ok)throw Error('Unable to load this set.');
  const b=decode((await response.text()).trim());
  const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12)},key,b.subarray(12));
  return parse(new TextDecoder().decode(clear));
+}
+// The private collection supplies the group boundaries and the corrected wording.
+// Only migrate intact runs. Positions can change when a draft is edited on-device.
+function combineOriginals(draft,source){
+ if(!draft.collection||draft.collection!==source.collection||
+    draft.combinedVersion>=source.combinedVersion)return 0;
+ const messages=draft.messages;
+ let count=0;
+ for(const group of source.messages){
+  if(!group.parts)continue;
+  const size=group.parts.length;
+  const start=messages.findIndex((first,i)=>group.parts.every((part,j)=>{
+   const m=messages[i+j];
+   return m&&!m.parts&&m.text===part.text&&m.date===part.date&&m.time===part.time&&
+     m.link===part.link&&m.note===part.note&&m.name===first.name&&m.photo===first.photo;
+  }));
+  if(start<0)continue;
+  const parts=messages.slice(start,start+size);
+  const merged={...parts[0],text:group.text,parts};
+  messages.splice(start,size,merged);
+  if(draft.selected>=start)draft.selected=Math.max(start,draft.selected-size+1);
+  count++;
+ }
+ draft.combinedVersion=source.combinedVersion;
+ return count;
 }
 let p,scope='all',timer,toastTimer,undoAction,renderId=0,previewReady=false;
 const rows=()=>p.includeRelated?p.messages.concat(p.related):p.messages;
@@ -83,14 +114,14 @@ function toast(msg,undo){
 $('undo').onclick=()=>{$('toast').hidden=true;undoAction?.()};
 function status(msg){$('status').textContent=msg;$('mobileStatus').textContent=msg}
 function save(){
- clearTimeout(timer);if(!p)return;
+ clearTimeout(timer);timer=null;if(!p)return;
  try{localStorage.setItem(STORE,JSON.stringify(p));status(p.sample?'Sample messages · Saved locally':'Saved on this device')}
  catch{status('Local storage unavailable. Save a project file.')}
 }
 function edited(){
  p.sample=false;clearTimeout(timer);timer=setTimeout(save,230);
 }
-window.addEventListener('pagehide',save);
+window.addEventListener('pagehide',()=>{if(timer)save()});
 function avatar(el,m){
  const person=contact(m);
  el.replaceChildren();
@@ -110,7 +141,7 @@ function list(reveal=false){
    const name=contact(m).name||'No name', date=formatDate(m.date);
    if(term&&![m.text,m.date,m.time,date,name,m.note||''].some(s=>s.toLowerCase().includes(term)))return;
    const button=document.createElement('button');
-   button.className='item'+(i===p.selected?' selected':'');
+   button.className='item'+(i===p.selected?' selected':'')+(m.parts?' combined':'');
    button.setAttribute('aria-current',String(i===p.selected));button.dataset.index=i;
    button.innerHTML='<span class="avatar" aria-hidden="true"></span><span class="info"><span class="bar"><strong></strong><time></time></span><p></p></span>';
    avatar(button.firstChild,m);
@@ -174,6 +205,7 @@ function segments(id,val){
 }
 function syncContact(){
  const m=current(),one=scope==='one',who=one?contact(m):p;
+ $('combine').hidden=!neighbors().length;
  segments('scope',scope);
  $('name').value=who.name;
  $('inherit').hidden=!one||!isCustom(m);
@@ -187,6 +219,8 @@ function select(index){
  scope=isCustom(m)?'one':'all';
  for(const field of ['date','time'])$(field).value=m[field];
  $('message').value=m.text;
+ $('originals').hidden=!m.parts;
+ $('originals').textContent=m.parts?m.parts.length+' originals':'';
  $('delete').disabled=rows().length===1;
  syncContact();list(true);segments('format',p.shape);preview();save();
 }
@@ -215,6 +249,92 @@ function insert(duplicate){
 }
 each('.add',btn=>btn.onclick=()=>insert(false));
 $('copy').onclick=()=>insert(true);
+
+// Manual combinations can include one neighbor on each side. Keep originals
+// flat so a saved project can always show each source with its own timestamp.
+function neighbors(){
+ const i=p.selected,m=current();
+ if(i>=p.messages.length||!m.date||!m.text.trim())return [];
+ return [i-1,i+1].filter(j=>{
+  const other=p.messages[j];
+  return other&&other.text.trim()&&m.date===other.date&&
+   contact(m).name===contact(other).name&&contact(m).photo===contact(other).photo;
+ });
+}
+function sourceLine(m,box){
+ const row=document.createElement(box?'label':'div'),body=document.createElement('span');
+ const time=document.createElement('time');
+ row.className='sourceRow';
+ const clock=m.time?new Date('2000-01-01T'+m.time).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
+ time.textContent=[formatDate(m.date),clock].filter(Boolean).join(' · ');
+ body.append(time,document.createTextNode(m.text));
+ if(box)row.append(box);
+ row.append(body);$('groupRows').append(row);
+}
+function replaceRun(start,count,items,notice){
+ const project=p,position=p.selected;
+ const old=p.messages.splice(start,count,...items);
+ $('groupDialog').close();
+ $('query').value='';p.sample=false;select(start);
+ toast(notice,()=>{
+  if(project!==p)return;
+  const index=p.messages.indexOf(items[0]);
+  if(index<0||!items.every((x,k)=>p.messages[index+k]===x))return;
+  p.messages.splice(index,items.length,...old);
+  select(index+position-start);
+ });
+}
+$('originals').onclick=()=>{
+ const group=current(),action=$('groupAction');
+ if(!group.parts)return;
+ $('groupTitle').textContent='Original messages';
+ $('groupInfo').textContent='These texts appear together in one bubble and export as one PNG.';
+ $('groupRows').replaceChildren();
+ for(const part of group.parts)sourceLine(part);
+ $('joinedBox').hidden=true;
+ action.textContent='Separate messages';
+ action.disabled=p.messages.length-1+group.parts.length>300;
+ action.onclick=()=>{
+  if(!confirm('Restore the original wording and times? Edits to the combined bubble will be replaced.'))return;
+  replaceRun(p.selected,1,group.parts.map(m=>({...m})),'Messages separated');
+ };
+ $('groupDialog').showModal();
+};
+$('combine').onclick=()=>{
+ const near=neighbors();
+ if(!near.length)return;
+ const selected=p.selected,action=$('groupAction'),field=$('joined');
+ $('groupTitle').textContent='Combine messages';
+ $('groupInfo').textContent='Choose adjacent texts. One bubble will use the first timestamp and the wording below.';
+ $('groupRows').replaceChildren();$('joinedBox').hidden=false;
+ const choices=[...near,selected].sort((a,b)=>a-b).map(i=>{
+  const box=document.createElement('input');
+  box.type='checkbox';box.checked=true;box.disabled=i===selected;
+  sourceLine(p.messages[i],box);
+  return {box,i};
+ });
+ let picked,parts,editedText=false;
+ function validate(){
+  action.disabled=picked.length<2||parts.length>300||!field.value.trim()||field.value.length>1000;
+  action.textContent=field.value.length>1000?'Shorten to 1,000 characters':'Combine into one';
+ }
+ function refresh(){
+  picked=choices.filter(c=>c.box.checked).map(c=>c.i);
+  parts=picked.flatMap(i=>p.messages[i].parts||[p.messages[i]]);
+  field.value=picked.map(i=>p.messages[i].text.trim()).join(' ');
+  editedText=false;validate();
+ }
+ for(const {box} of choices)box.onchange=()=>{
+  if(editedText&&!confirm('Rebuild the combined wording from your selection?')){box.checked=!box.checked;return}
+  refresh();
+ };
+ field.oninput=()=>{editedText=true;validate()};
+ action.onclick=()=>{
+  const start=picked[0],joined={...p.messages[start],text:field.value,parts};
+  replaceRun(start,picked.length,[joined],'Messages combined');
+ };
+ refresh();$('groupDialog').showModal();
+};
 $('delete').onclick=()=>{
  const index=p.selected,related=index>=p.messages.length;
  const group=related?p.related:p.messages,i=related?index-p.messages.length:index;
@@ -229,6 +349,7 @@ $('delete').onclick=()=>{
 };
 for(const id of ['message','date','time'])$(id).oninput=()=>{
  current()[id==='message'?'text':id]=$(id).value;
+ $('combine').hidden=!neighbors().length;
  preview();list();edited();
 };
 $('format').onclick=e=>{
@@ -246,6 +367,7 @@ $('inherit').onclick=()=>{delete current().name;delete current().photo;scope='al
 $('name').oninput=()=>{
  const target=scope==='all'?p:current();target.name=$('name').value;
  avatar($('photo').firstChild,target);
+ $('combine').hidden=!neighbors().length;
  $('inherit').hidden=scope==='all';list();preview();edited();
 };
 $('photo').onclick=$('pick').onclick=()=>$('image').click();
@@ -378,7 +500,8 @@ async function start(){
   try{
    const opened=await unlock(token);
    if(!local||local.sample)next=opened;
-   else if(local.collection!==opened.collection&&confirm('Open this message collection in place of your current draft?'))next=opened;
+   else if(local.collection===opened.collection)combineOriginals(local,opened);
+   else if(confirm('Open this message collection in place of your current draft?'))next=opened;
    history.replaceState(null,'',location.pathname+location.search);
   }catch{notice='Couldn’t open the private link. Try the original link or open your project file.'}
  }
@@ -386,5 +509,10 @@ async function start(){
  changeProject(next);
  if(notice)alert(notice);
 }
+window.addEventListener('hashchange',()=>{
+ if(!location.hash.startsWith('#open='))return;
+ if(timer)save();
+ location.reload();
+});
 start().catch(()=>{ $('work').hidden=true;$('intro').hidden=false;$('intro').textContent='Couldn’t start the editor. Refresh this page to try again.' });
 })();

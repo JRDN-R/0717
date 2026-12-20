@@ -9,11 +9,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Bubble Studio</title>
 <link rel="icon" type="image/svg+xml" href="bubble.svg">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 <script defer src="render.js?v=1"></script>
 <script defer src="crop.js?v=1"></script>
 <script defer src="zip.js?v=1"></script>
-<script defer src="app.js?v=1"></script>
+<script defer src="app.js?v=2"></script>
 </head>
 <body>
 <header class="mast">
@@ -73,8 +73,11 @@
     </div>
     <section class="card form">
       <div class="bar rowtitle">
-        <h2><label for="message">Message</label></h2>
+        <div class="msgHeading"><h2><label for="message">Message</label></h2>
+          <button id="originals" aria-haspopup="dialog" hidden></button>
+        </div>
         <div class="flex">
+          <button class="icon" id="combine" aria-haspopup="dialog" title="Combine messages" aria-label="Combine messages" data-icon="combine" hidden></button>
           <button class="icon" id="copy" data-icon="copy" aria-label="Duplicate message" title="Duplicate message"></button>
           <button class="icon" id="delete" data-icon="trash" aria-label="Delete message" title="Delete message"></button>
         </div>
@@ -109,6 +112,16 @@
 <noscript>Enable JavaScript to edit and export messages.</noscript>
 <input type="file" id="file" accept="application/json,.json" hidden>
 <input type="file" id="image" accept="image/*" hidden>
+<dialog id="groupDialog" aria-labelledby="groupTitle">
+  <div class="bar"><h2 id="groupTitle"></h2><button class="icon close" aria-label="Close" data-icon="x"></button></div>
+  <p id="groupInfo"></p>
+  <div id="groupRows"></div>
+  <div id="joinedBox">
+    <label for="joined">Combined message</label>
+    <textarea id="joined" rows="4" maxlength="1000"></textarea>
+  </div>
+  <button id="groupAction" class="btn primary wide"></button>
+</dialog>
 <dialog id="projectDialog" aria-labelledby="projectTitle">
   <div class="bar"><h2 id="projectTitle">Project</h2><button class="icon close" aria-label="Close" data-icon="x"></button></div>
   <p id="projectInfo"></p>
