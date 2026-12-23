@@ -82,7 +82,212 @@
     ctx.restore();
   }
 
-  window.paintBubble = function paintBubble(canvas, message, settings, photoImage, width = 2550) {
+  // Sample a small copy once per decoded contact, favoring colorful areas over
+  // highlights and shadows. Only the ink and paper change, never the photo.
+  const paletteCache = new WeakMap();
+  function photoColor(image) {
+    if (!image) return [23, 105, 156];
+    if (paletteCache.has(image)) return paletteCache.get(image);
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 32;
+    const ctx = tile.getContext('2d');
+    ctx.drawImage(image, 0, 0, 32, 32);
+    const pixels = ctx.getImageData(0, 0, 32, 32).data;
+    const hues = Array.from({length: 12}, () => [0, 0, 0, 0]);
+    for (let i = 0; i < pixels.length; i += 4) {
+      const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+      const delta = Math.max(r, g, b) - Math.min(r, g, b);
+      if (delta < 24 || pixels[i+3] < 128) continue;
+      const angle = Math.atan2(Math.sqrt(3) * (g - b), 2*r - g - b);
+      const bin = hues[(Math.round(angle * 6 / Math.PI) + 12) % 12];
+      const weight = delta * delta / Math.max(r, g, b) * (r > g && g > b ? .45 : 1);
+      bin[0] += r * weight;
+      bin[1] += g * weight;
+      bin[2] += b * weight;
+      bin[3] += weight;
+    }
+    const best = hues.reduce((a, b) => a[3] >= b[3] ? a : b);
+    const color = best[3] ? best.slice(0, 3).map(c => c / best[3]) : [73, 91, 109];
+    paletteCache.set(image, color);
+    return color;
+  }
+
+  function palette(image, custom) {
+    const rgb = photoColor(image);
+    const hex = arr => '#' + arr.map(c => Math.round(c).toString(16).padStart(2,'0')).join('');
+    const tint = hex(rgb.map(c => 255 * .92 + c * .08));
+    const background = custom || tint;
+    const [r,g,b] = background.slice(1).match(/../g).map(s => {
+      const f = parseInt(s, 16) / 255;
+      return f < .04045 ? f / 12.92 : ((f + .055) / 1.055) ** 2.4;
+    });
+    const light = .2126*r + .7152*g + .0722*b;
+    const dark = light < .179;
+    const ink = dark ? '#ffffff' : light < .21 ? '#000000' : '#101011';
+    const peak = Math.max(...rgb);
+    const accent = hex(rgb.map(c => dark ? 177 + 78*c/peak : 112*c/peak));
+    return {tint, background, ink, accent};
+  }
+
+  // A feathered mask follows the bounds of the portrait. Apply it before
+  // drawing any type, so no amount of pan or zoom can cover the quote.
+  let mask;
+  function portraitMask() {
+    if (mask) return mask;
+    mask = document.createElement('canvas');
+    mask.width = mask.height = 512;
+    const ctx = mask.getContext('2d');
+    const data = ctx.createImageData(512, 512);
+    for (let y = 0; y < 512; y++) {
+      for (let x = 0; x < 512; x++) {
+        const dx = Math.abs((x - 255.5) / 255.5);
+        const dy = Math.abs((y - 255.5) / 255.5);
+        const radius = Math.cbrt(dx**3 + dy**3);
+        const t = Math.min(1, Math.max(0, (1 - radius) / .32));
+        data.data[(y*512+x)*4+3] = Math.round(255 * t*t*(3 - 2*t));
+      }
+    }
+    ctx.putImageData(data, 0, 0);
+    return mask;
+  }
+
+  function drawPortrait(ctx, image, frame, q) {
+    const {x,y,w,h} = frame;
+    const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight) * q.zoom / 100;
+    const dw = image.naturalWidth * scale, dh = image.naturalHeight * scale;
+    const excessX = dw - w, excessY = dh - h;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.clip();
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(portraitMask(), 0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.drawImage(image, excessX*q.x/(100*scale), excessY*q.y/(100*scale), w/scale, h/scale, 0, 0, w, h);
+    ctx.restore();
+    return {excessX, excessY};
+  }
+
+  function quoteFont(ctx, size) {
+    ctx.font = '500 ' + size + 'px Georgia, "Times New Roman", Times, serif';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = -size * .034 + 'px';
+  }
+
+  function quotedText(raw) {
+    let text = raw.trim();
+    if (!text) return '';
+    if (/^["“][\s\S]*["”]$/.test(text)) text = text.slice(1, -1).trim();
+    return '“' + text + '”';
+  }
+
+  // Measure each candidate with the actual canvas font, including emoji and
+  // explicit line breaks. Prefer one fewer line when it costs little type size.
+  function fitQuote(ctx, text, width, height, cap) {
+    const measure = line => ctx.measureText(line).width;
+    function fit(maxLines) {
+      let lo = 0, hi = cap + 1, lines;
+      while (hi - lo > 1) {
+        const size = Math.floor((lo + hi) / 2);
+        quoteFont(ctx, size);
+        const rows = wrap(text, width, measure);
+        if (rows.length <= maxLines && rows.length * size * 1.08 <= height) {
+          lo = size;
+          lines = rows;
+        } else hi = size;
+      }
+      if (!lines) {
+        quoteFont(ctx, 1);
+        lines = wrap(text, width, measure);
+        lo = Math.min(1, height / (lines.length * 1.08));
+      }
+      return {lines, size: lo, height: lo * 1.08 * lines.length};
+    }
+    const block = fit(Infinity);
+    if (block.lines.length >= 2 && block.lines.length <= 5) {
+      const shorter = fit(block.lines.length - 1);
+      if (shorter.size >= block.size * .86) return shorter;
+    }
+    return block;
+  }
+
+  function paintQuote(canvas, message, settings, image, width) {
+    const q = message.quote;
+    const square = q.shape === 'square';
+    const W = 1536, H = square ? W : 864;
+    canvas.width = square ? width : Math.ceil(width / 16) * 16;
+    canvas.height = canvas.width * H / W;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not allocate the preview. Try closing other tabs.');
+    const colors = palette(image, q.color);
+    const text = quotedText(message.text);
+    const name = q.showName ? settings.name.trim() : '';
+    const local = new Date(message.date + 'T12:00');
+    const date = q.showDate && !isNaN(local.getTime())
+      ? local.toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'}) : '';
+    const hasCredit = !!(name || date);
+    const left = 136, right = 70, gap = 24;
+    const creditHeight = hasCredit ? 31 + (name ? 65 : 0) + (date ? 47 : 0) : 0;
+    const space = hasCredit ? 46 : 0;
+    ctx.save();
+    ctx.scale(canvas.width / W, canvas.width / W);
+
+    // Wide cards reserve a column for the photo. Square cards place it below
+    // the quote, alongside the byline. Dense quotes reclaim some photo space.
+    function layout(factor) {
+      const w = (square ? 596 : 534) * q.size / 100 * factor;
+      const h = Math.min(square ? 672 : 742, w * (square ? 1.04 : 1.25));
+      const frame = image ? {x: W - right - w, y: square ? H - right - h : (H - h)/2, w, h} : null;
+      const column = frame ? frame.x - left - gap : W - 2*left;
+      const lineWidth = square ? W - 2*left : column;
+      const stacked = square && frame;
+      const area = stacked ? frame.y - 136 - gap : H - 2*(square ? 136 : 90) - creditHeight - space;
+      const quote = fitQuote(ctx, text, lineWidth, area, square ? 146 : 122);
+      const top = stacked ? 136 + (area - quote.height)/2
+        : (H - quote.height - creditHeight - space)/2 + 12;
+      const rule = stacked ? frame.y + (frame.h - creditHeight)/2 : top + quote.height + space;
+      return {frame, column, lineWidth, quote, top, rule};
+    }
+    let plan = layout(1);
+    if (image && plan.quote.size < 68) plan = layout(Math.max(.7, .7 + .3*plan.quote.size/68));
+    const {frame, column, lineWidth, quote, top, rule} = plan;
+    const pan = frame && drawPortrait(ctx, image, frame, q);
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = colors.background;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = colors.ink;
+    quoteFont(ctx, quote.size);
+    quote.lines.forEach((line,i) => {
+      ctx.fillText(line, left, top + (.88 + i * 1.08) * quote.size, lineWidth);
+    });
+    if (hasCredit) {
+      ctx.fillStyle = colors.accent;
+      ctx.fillRect(left + 2, rule, 110, 6);
+      ctx.fillStyle = colors.ink;
+      let y = rule + 31;
+      if (name) {
+        font(ctx, 54, 700);
+        ctx.fillText(name, left, y + 63, column);
+        y += 65;
+      }
+      if (date) {
+        font(ctx, 37, 400);
+        ctx.fillText(date, left, y + 42, column);
+      }
+    }
+    ctx.restore();
+    return {colors, pan, width: W, height: H};
+  }
+
+  window.paintMessage = function(canvas, message, settings, image, width = 2550) {
+    if (message.mode === 'quote') return paintQuote(canvas, message, settings, image, width);
+    paintBubble(canvas, message, settings, image, width);
+  };
+
+  function paintBubble(canvas, message, settings, photoImage, width = 2550) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Could not allocate the preview. Try closing other tabs.');
     const right = settings.side === 'right';
@@ -154,5 +359,5 @@
     });
     ctx.restore();
     return canvas;
-  };
+  }
 })();

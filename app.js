@@ -3,6 +3,9 @@
 const $ = id => document.getElementById(id);
 const each = (sel, cb) => document.querySelectorAll(sel).forEach(cb);
 const icons = {
+ bubble:'M21 11a9.4 8 0 0 1-12.6 7.5L3 20l1.5-4.3A9.4 8 0 1 1 21 11Z',
+ quote:'M10 6v6c0 4-2 6-6 7v-3c2-.6 3-1.6 3-3H3V6h7Zm11 0v6c0 4-2 6-6 7v-3c2-.6 3-1.6 3-3h-4V6h7Z',
+ crop:'M5 2v15a2 2 0 0 0 2 2h15M2 5h15a2 2 0 0 1 2 2v15',
  combine:'M4 4h4v3a5 5 0 0 0 5 5h7M4 20h4v-3a5 5 0 0 1 5-5m3-4 4 4-4 4',
  folder:'M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v1M3 7v11a2 2 0 0 0 2 2h14l3-11H6L3 19',
  archive:'M5 8h14v12H5zM3 4h18v4H3zM10 12h4',
@@ -31,6 +34,17 @@ const blank = () => {
  return {text:'',date:[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-'),time:pad(d.getHours())+':'+pad(d.getMinutes())};
 };
 const pad = n => String(n).padStart(2,'0');
+const isQuote = m => m.mode === 'quote';
+function quoteOptions(q = {}){
+ const range=(v,min,max,initial)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):initial;
+ return {
+  color:typeof q.color==='string' && /^#[0-9a-f]{6}$/i.test(q.color)?q.color.toLowerCase():'',
+  shape:q.shape==='square'?'square':'tight',
+  showName:q.showName!==false, showDate:q.showDate!==false, showPhoto:q.showPhoto!==false,
+  size:range(q.size,70,120,100),zoom:range(q.zoom,100,300,108),
+  x:range(q.x,0,100,50),y:range(q.y,0,100,50)
+ };
+}
 function fresh(sample=false){
  const defaults={version:1,collection:'',name:sample?'Alex':'',photo:'',shape:'tight',side:'left',showName:true,showPhoto:true,showTime:true,selected:0,related:[],messages:[blank()]};
  if(sample) defaults.messages=[
@@ -50,6 +64,8 @@ function parse(raw){
   const v={text:m.text,date:/^\d{4}-\d{2}-\d{2}$/.test(m.date)?m.date:'',time:/^([01]\d|2[0-3]):[0-5]\d$/.test(m.time)?m.time:''};
   if(typeof m.name==='string')v.name=m.name.slice(0,50);
   if(typeof m.photo==='string')v.photo=m.photo;
+  if(isQuote(m))v.mode='quote';
+  if(isQuote(m)||m.quote)v.quote=quoteOptions(m.quote||{});
   if(typeof m.note==='string')v.note=m.note.slice(0,40);
   if(typeof m.link==='string'&&m.link.startsWith('https://'))v.link=m.link.slice(0,1000);
   if(m.parts!==undefined){
@@ -93,6 +109,7 @@ function combineOriginals(draft,source){
   if(start<0)continue;
   const parts=messages.slice(start,start+size);
   const merged={...parts[0],text:group.text,parts};
+  if(merged.quote)merged.quote={...merged.quote};
   messages.splice(start,size,merged);
   if(draft.selected>=start)draft.selected=Math.max(start,draft.selected-size+1);
   count++;
@@ -147,7 +164,13 @@ function list(reveal=false){
    avatar(button.firstChild,m);
    button.querySelector('strong').textContent=name;
    button.querySelector('time').textContent=date;
-   button.querySelector('p').textContent=(m.note?m.note+' · ':'')+(m.text||'New message');
+   const snippet=button.querySelector('p');
+   snippet.textContent=(m.note?m.note+' · ':'')+(m.text||'New message');
+   if(isQuote(m)){
+     const mark=$('mode').querySelector('[data-value=quote] svg').cloneNode(true);
+     mark.classList.add('quoteMark');
+     snippet.prepend(mark);
+   }
    button.onclick=()=>{drawer(false);select(i)};
    fragment.append(button);
  });
@@ -180,28 +203,67 @@ function getImage(src){
  }
  return cache.get(src);
 }
-async function paint(canvas,m,width){
- const who=contact(m),src=p.showPhoto?who.photo:'';
+const styleFor=m=>isQuote(m)?m.quote:p;
+async function paint(canvas,m,width,rev){
+ const who=contact(m),src=styleFor(m).showPhoto?who.photo:'';
  const img=src?await getImage(src):null;
- return paintBubble(canvas,m,{...p,name:who.name},img,width);
+ if(rev!==undefined&&rev!==renderId)return;
+ return paintMessage(canvas,m,{...p,name:who.name},img,width);
 }
 function ready(ok){
  previewReady=ok;
  for(const id of ['png','expand','share'])$(id).disabled=!ok;
 }
+let portraitPlan;
 async function preview(){
  const rev=++renderId;const m=current(),who=contact(m);
- ready(false);
+ const framing=$('portraitDialog').open;
+ if(!framing)ready(false);
  try{
-  const img=who.photo&&p.showPhoto?await getImage(who.photo):null;
+  const plan=framing?await paint(view,m,1200,rev):await paint($('paper'),m,2550,rev);
   if(rev!==renderId)return;
-  paintBubble($('paper'),m,{...p,name:who.name},img,2550);
-  $('paper').setAttribute('aria-label',[p.showName?who.name:'',p.showTime?formatDate(m.date)+' '+m.time:'',m.text].join(' '));
+  portraitPlan=plan;
+  if(framing)return;
+  const style=styleFor(m);
+  const stamp=isQuote(m)?(style.showDate?formatDate(m.date):''):(p.showTime?formatDate(m.date)+' '+m.time:'');
+  $('paper').setAttribute('aria-label',[style.showName?who.name:'',stamp,m.text].filter(Boolean).join(' '));
+  if(plan)$('quoteTools').style.setProperty('--tint',plan.colors.tint);
   ready(!!m.text.trim());
  }catch(err){if(rev===renderId)toast(err.message)}
 }
 function segments(id,val){
  for(const btn of $(id).querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.value===val));
+}
+function syncColor(){
+ const color=current().quote.color;
+ let custom=!!color;
+ each('.palette button',b=>{
+  const on=b.dataset.color===(color||'auto');
+  b.setAttribute('aria-pressed',String(on));
+  if(on)custom=false;
+ });
+ const picker=$('quoteColor');
+ picker.parentElement.classList.toggle('custom',custom);
+ if(custom){
+  picker.value=color;
+  picker.parentElement.style.setProperty('--custom',color);
+ }
+}
+function syncMode(){
+ const m=current(),quote=isQuote(m),style=styleFor(m);
+ segments('mode',quote?'quote':'bubble');
+ segments('format',style.shape);
+ $('work').classList.toggle('quoting',quote);
+ $('stage').classList.toggle('square',style.shape==='square');
+ $('fitLabel').textContent=quote?'Wide':'Fit';
+ $('fitSuffix').hidden=quote;
+ $('messageLabel').textContent=quote?'Quote':'Message';
+ $('message').placeholder=quote?'Type a quote…':'Type a message…';
+ $('message').setAttribute('aria-label',quote?'Quote text':'Message text');
+ $('clock').hidden=quote;
+ $('quoteTools').hidden=!quote;
+ $('portrait').hidden=!quote||!style.showPhoto||!contact(m).photo;
+ if(quote)syncColor();
 }
 function syncContact(){
  const m=current(),one=scope==='one',who=one?contact(m):p;
@@ -212,6 +274,7 @@ function syncContact(){
  $('remove').hidden=!who.photo;
  $('pick').textContent=who.photo?'Change photo':'Add photo';
  avatar($('photo').firstChild,who);
+ syncMode();
 }
 function select(index){
  p.selected=Math.min(Math.max(index,0),rows().length-1);
@@ -222,7 +285,7 @@ function select(index){
  $('originals').hidden=!m.parts;
  $('originals').textContent=m.parts?m.parts.length+' originals':'';
  $('delete').disabled=rows().length===1;
- syncContact();list(true);segments('format',p.shape);preview();save();
+ syncContact();list(true);preview();save();
 }
 function changeProject(project){
  p=project;$('query').value='';cache.clear();select(p.selected);
@@ -244,7 +307,9 @@ function insert(duplicate){
  if(p.messages.length>=300){toast('This project already has 300 messages.');return}
  drawer(false);$('query').value='';p.sample=false;
  const i=duplicate?Math.min(p.selected+1,p.messages.length):p.messages.length;
- p.messages.splice(i,0,duplicate?{...current()}:blank());select(i);
+ const item=duplicate?{...current()}:blank();
+ if(item.quote)item.quote={...item.quote};
+ p.messages.splice(i,0,item);select(i);
  if(!duplicate)$('message').focus();
 }
 each('.add',btn=>btn.onclick=()=>insert(false));
@@ -265,7 +330,7 @@ function sourceLine(m,box){
  const row=document.createElement(box?'label':'div'),body=document.createElement('span');
  const time=document.createElement('time');
  row.className='sourceRow';
- const clock=m.time?new Date('2000-01-01T'+m.time).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
+ const clock=!isQuote(current())&&!isQuote(m)&&m.time?new Date('2000-01-01T'+m.time).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
  time.textContent=[formatDate(m.date),clock].filter(Boolean).join(' · ');
  body.append(time,document.createTextNode(m.text));
  if(box)row.append(box);
@@ -288,15 +353,15 @@ $('originals').onclick=()=>{
  const group=current(),action=$('groupAction');
  if(!group.parts)return;
  $('groupTitle').textContent='Original messages';
- $('groupInfo').textContent='These texts appear together in one bubble and export as one PNG.';
+ $('groupInfo').textContent='These texts appear together and export as one PNG.';
  $('groupRows').replaceChildren();
  for(const part of group.parts)sourceLine(part);
  $('joinedBox').hidden=true;
  action.textContent='Separate messages';
  action.disabled=p.messages.length-1+group.parts.length>300;
  action.onclick=()=>{
-  if(!confirm('Restore the original wording and times? Edits to the combined bubble will be replaced.'))return;
-  replaceRun(p.selected,1,group.parts.map(m=>({...m})),'Messages separated');
+  if(!confirm('Restore the original messages? Edits to the combined text will be replaced.'))return;
+  replaceRun(p.selected,1,group.parts.map(m=>({...m,quote:m.quote&&{...m.quote}})),'Messages separated');
  };
  $('groupDialog').showModal();
 };
@@ -305,7 +370,7 @@ $('combine').onclick=()=>{
  if(!near.length)return;
  const selected=p.selected,action=$('groupAction'),field=$('joined');
  $('groupTitle').textContent='Combine messages';
- $('groupInfo').textContent='Choose adjacent texts. One bubble will use the first timestamp and the wording below.';
+ $('groupInfo').textContent=isQuote(current())?'Choose adjacent texts to include in one quote.':'Choose adjacent texts. One bubble will use the first timestamp and the wording below.';
  $('groupRows').replaceChildren();$('joinedBox').hidden=false;
  const choices=[...near,selected].sort((a,b)=>a-b).map(i=>{
   const box=document.createElement('input');
@@ -331,6 +396,8 @@ $('combine').onclick=()=>{
  field.oninput=()=>{editedText=true;validate()};
  action.onclick=()=>{
   const start=picked[0],joined={...p.messages[start],text:field.value,parts};
+  joined.mode=current().mode;
+  joined.quote=current().quote?{...current().quote}:undefined;
   replaceRun(start,picked.length,[joined],'Messages combined');
  };
  refresh();$('groupDialog').showModal();
@@ -352,8 +419,16 @@ for(const id of ['message','date','time'])$(id).oninput=()=>{
  $('combine').hidden=!neighbors().length;
  preview();list();edited();
 };
+$('mode').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const m=current();
+ m.mode=b.dataset.value;
+ if(isQuote(m))m.quote??=quoteOptions();
+ syncMode();list();preview();edited();
+};
 $('format').onclick=e=>{
- const b=e.target.closest('button');if(b){p.shape=b.dataset.value;segments('format',p.shape);preview();edited()}
+ const b=e.target.closest('button');if(!b)return;
+ styleFor(current()).shape=b.dataset.value;syncMode();preview();edited();
 };
 $('scope').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -372,7 +447,8 @@ $('name').oninput=()=>{
 };
 $('photo').onclick=$('pick').onclick=()=>$('image').click();
 function setPhoto(value){
- (scope==='all'?p:current()).photo=value;if(value)p.showPhoto=true;
+ (scope==='all'?p:current()).photo=value;
+ if(value)styleFor(current()).showPhoto=true;
  syncContact();list();preview();edited();
 }
 $('remove').onclick=()=>setPhoto('');
@@ -381,14 +457,92 @@ $('image').onchange=async()=>{
  try{const url=await cropPhoto(file);if(url)setPhoto(url)}catch(err){toast(err.message)}
 };
 $('style').onclick=()=>{
+ const m=current(),quote=isQuote(m),style=styleFor(m);
+ $('side').hidden=quote;
+ $('styleTitle').textContent=quote?'Quote style':'iMessage style';
+ $('styleInfo').textContent=quote?'Applies to this quote.':'Applies to all iMessages in this project.';
+ $('dateLabel').textContent=quote?'Date':'Date and time';
  segments('side',p.side);
- for(const key of ['showName','showTime','showPhoto'])$(key).checked=p[key];
+ for(const key of ['showName','showTime','showPhoto'])$(key).checked=style[styleKey(key)];
  $('styleDialog').showModal();
 };
 $('side').onclick=e=>{
  const b=e.target.closest('button');if(b){p.side=b.dataset.value;segments('side',p.side);preview();edited()}
 };
-for(const key of ['showName','showTime','showPhoto'])$(key).onchange=()=>{p[key]=$(key).checked;preview();edited()};
+const styleKey=key=>isQuote(current())&&key==='showTime'?'showDate':key;
+for(const key of ['showName','showTime','showPhoto'])$(key).onchange=()=>{
+ styleFor(current())[styleKey(key)]=$(key).checked;syncMode();preview();edited();
+};
+
+function setBackground(color){
+ current().quote.color=color;
+ syncColor();preview();edited();
+}
+each('.palette button',b=>b.onclick=()=>setBackground(b.dataset.color==='auto'?'':b.dataset.color));
+$('quoteColor').oninput=$('quoteColor').onchange=e=>setBackground(e.target.value);
+
+// Keep just a framing transform per quote. The contact photo is shared with
+// its iMessage and every preview/export is drawn from the same source.
+const view=$('portraitView');
+let pendingFrame;
+function reframe(){
+ if(!pendingFrame)pendingFrame=requestAnimationFrame(()=>{pendingFrame=null;preview()});
+ edited();
+}
+function syncPortrait(){
+ const q=current().quote;
+ for(const key of ['size','zoom']){
+  const input=$(key==='size'?'quoteSize':'quoteZoom');
+  input.value=q[key];
+  input.nextElementSibling.value=q[key]+'%';
+  input.oninput=()=>{
+   q[key]=Number(input.value);
+   input.nextElementSibling.value=input.value+'%';
+   reframe();
+  };
+ }
+}
+$('portrait').onclick=()=>{
+ if(!portraitPlan?.pan)return;
+ syncPortrait();$('portraitDialog').showModal();preview();
+};
+$('portraitDialog').onclose=()=>{
+ cancelAnimationFrame(pendingFrame);pendingFrame=null;
+ view.width=view.height=1;
+ preview();
+};
+$('resetPortrait').onclick=()=>{
+ const {size,zoom,x,y}=quoteOptions();
+ Object.assign(current().quote,{size,zoom,x,y});
+ syncPortrait();reframe();
+};
+let drag;
+function pan(dx,dy){
+ const q=current().quote;
+ const {excessX,excessY}=portraitPlan.pan;
+ const clamp=n=>Math.min(100,Math.max(0,n));
+ if(excessX>0.01)q.x=clamp(q.x-dx*100/excessX);
+ if(excessY>0.01)q.y=clamp(q.y-dy*100/excessY);
+ reframe();
+}
+view.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return;
+ view.setPointerCapture(e.pointerId);
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+};
+view.onpointermove=e=>{
+ if(drag?.id!==e.pointerId)return;
+ const scale=portraitPlan.width/view.getBoundingClientRect().width;
+ pan((e.clientX-drag.x)*scale,(e.clientY-drag.y)*scale);
+ drag.x=e.clientX;drag.y=e.clientY;
+};
+view.onlostpointercapture=()=>{drag=null};
+view.onkeydown=e=>{
+ const step=e.shiftKey?40:8;
+ const keys={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
+ if(!Object.hasOwn(keys,e.key))return;
+ e.preventDefault();pan(...keys[e.key]);
+};
 
 function download(blob,filename){
  const url=URL.createObjectURL(blob),a=document.createElement('a');
@@ -399,7 +553,7 @@ function safe(value){
  return String(value||'').normalize('NFC').replace(/[^\p{L}\p{N}_-]+/gu,'-').replace(/^-+|-+$/g,'').slice(0,48)||'Message';
 }
 function filename(m,i){
- return [String(i+1).padStart(3,'0'),safe(contact(m).name),m.date,m.time.replace(':','')].filter(Boolean).join('-')+'.png';
+ return [String(i+1).padStart(3,'0'),safe(contact(m).name),m.date,isQuote(m)?'Quote':m.time.replace(':','')].filter(Boolean).join('-')+'.png';
 }
 const blobOf=c=>new Promise((ok,fail)=>c.toBlob(b=>b?ok(b):fail(Error('Could not create the PNG. Try a shorter message.')),'image/png'));
 function imageFile(){

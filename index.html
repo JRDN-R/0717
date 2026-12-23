@@ -9,11 +9,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Bubble Studio</title>
 <link rel="icon" type="image/svg+xml" href="bubble.svg">
-<link rel="stylesheet" href="style.css?v=2">
-<script defer src="render.js?v=1"></script>
-<script defer src="crop.js?v=1"></script>
+<link rel="stylesheet" href="style.css?v=3">
+<script defer src="render.js?v=3"></script>
+<script defer src="crop.js?v=3"></script>
 <script defer src="zip.js?v=1"></script>
-<script defer src="app.js?v=2"></script>
+<script defer src="app.js?v=3"></script>
 </head>
 <body>
 <header class="mast">
@@ -60,9 +60,18 @@
       <div class="stage" id="stage">
         <canvas id="paper" width="1275" height="360" role="img" aria-label="PNG preview"></canvas>
       </div>
+      <div id="quoteTools" class="bar" hidden>
+        <div class="flex palette" role="group" aria-label="Quote background">
+          <button data-color="auto" title="Match the photo" aria-label="Automatic background"><i></i>Auto</button>
+          <button data-color="#ffffff" title="White" aria-label="White background"><i></i></button>
+          <button data-color="#192332" title="Midnight" aria-label="Midnight background"><i></i></button>
+          <label title="Custom background"><input type="color" id="quoteColor" aria-label="Custom background color" value="#fcf1de"></label>
+        </div>
+        <button id="portrait" class="btn ghost" data-icon="crop" aria-haspopup="dialog">Portrait</button>
+      </div>
       <div class="bar actions">
         <div class="segments" id="format" role="group" aria-label="PNG shape">
-          <button data-value="tight" data-icon="tight">Fit<span> to text</span></button>
+          <button data-value="tight" data-icon="tight"><b id="fitLabel">Fit</b><span id="fitSuffix"> to text</span></button>
           <button data-value="square" data-icon="square">Square</button>
         </div>
         <div class="flex">
@@ -72,8 +81,12 @@
       </div>
     </div>
     <section class="card form">
+      <div id="mode" class="segments" role="group" aria-label="Message format">
+        <button data-value="bubble" data-icon="bubble">iMessage</button>
+        <button data-value="quote" data-icon="quote">Quote</button>
+      </div>
       <div class="bar rowtitle">
-        <div class="msgHeading"><h2><label for="message">Message</label></h2>
+        <div class="msgHeading"><h2><label id="messageLabel" for="message">Message</label></h2>
           <button id="originals" aria-haspopup="dialog" hidden></button>
         </div>
         <div class="flex">
@@ -85,7 +98,7 @@
       <textarea id="message" rows="3" maxlength="1000" placeholder="Type a message…" aria-label="Message text"></textarea>
       <div class="dates">
         <label>Date<input type="date" id="date" min="0001-01-01" max="9999-12-31"></label>
-        <label>Time<input type="time" id="time"></label>
+        <label id="clock">Time<input type="time" id="time"></label>
       </div>
       <div class="bar contacthead">
         <h2>Contact</h2>
@@ -132,14 +145,25 @@
 </dialog>
 <dialog id="styleDialog" aria-labelledby="styleTitle">
   <div class="bar"><h2 id="styleTitle">PNG style</h2><button class="icon close" aria-label="Close" data-icon="x"></button></div>
-  <p>Applies to every image in this project.</p>
+  <p id="styleInfo"></p>
   <div id="side" class="segments" role="group" aria-label="Bubble side">
     <button data-value="left"><i class="dot"></i>Received</button>
     <button data-value="right"><i class="dot blue"></i>Sent</button>
   </div>
   <label class="bar check">Contact name<input id="showName" type="checkbox"></label>
-  <label class="bar check">Date and time<input id="showTime" type="checkbox"></label>
+  <label class="bar check"><span id="dateLabel">Date and time</span><input id="showTime" type="checkbox"></label>
   <label class="bar check">Contact photo<input id="showPhoto" type="checkbox"></label>
+  <button class="btn primary close wide">Done</button>
+</dialog>
+<dialog id="portraitDialog" aria-labelledby="portraitTitle">
+  <div class="bar">
+    <h2 id="portraitTitle">Quote portrait</h2>
+    <button id="resetPortrait" class="btn ghost">Reset</button>
+  </div>
+  <p id="portraitHint">Drag the photo to reframe it. Your contact photo stays the same.</p>
+  <canvas id="portraitView" tabindex="0" aria-label="Portrait position" aria-describedby="portraitHint"></canvas>
+  <label>Size<input type="range" id="quoteSize" min="70" max="120" step="1"><output for="quoteSize"></output></label>
+  <label>Zoom<input type="range" id="quoteZoom" min="100" max="300" step="1"><output for="quoteZoom"></output></label>
   <button class="btn primary close wide">Done</button>
 </dialog>
 <dialog id="fullDialog" aria-label="Full PNG preview">

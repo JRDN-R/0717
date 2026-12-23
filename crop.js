@@ -105,7 +105,17 @@
         dialog.showModal();
       });
       if (result !== 'apply') return null;
-      const data = canvas.toDataURL('image/jpeg', 0.93);
+      // Preserve detail for large quote portraits while storing a single
+      // cropped image for the contact, never an uncropped original.
+      const pixels = Math.max(384, Math.min(1024, Math.round(side)));
+      if (pixels > 384) {
+        canvas.width = canvas.height = pixels;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, pixels, pixels);
+        ctx.drawImage(image, x - side/2, y - side/2, side, side, 0, 0, pixels, pixels);
+      }
+      const data = canvas.toDataURL('image/jpeg', pixels > 384 ? 0.88 : 0.93);
       if (!data.startsWith('data:image/jpeg;base64,')) {
         throw new Error('Couldn’t save that photo. Try a smaller image.');
       }
