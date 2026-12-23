@@ -41,7 +41,9 @@ function quoteOptions(q = {}){
   color:typeof q.color==='string' && /^#[0-9a-f]{6}$/i.test(q.color)?q.color.toLowerCase():'',
   shape:q.shape==='square'?'square':'tight',
   showName:q.showName!==false, showDate:q.showDate!==false, showPhoto:q.showPhoto!==false,
-  size:range(q.size,70,120,100),zoom:range(q.zoom,100,300,108),
+  size:range(q.size,70,120,100),zoom:range(q.zoom,35,300,100),
+  leftSpread:range(q.leftSpread,0,100,28),leftBlur:range(q.leftBlur,0,100,18),
+  topSpread:range(q.topSpread,0,100,12),topBlur:range(q.topBlur,0,100,10),
   x:range(q.x,0,100,50),y:range(q.y,0,100,50)
  };
 }
@@ -489,10 +491,12 @@ function reframe(){
  if(!pendingFrame)pendingFrame=requestAnimationFrame(()=>{pendingFrame=null;preview()});
  edited();
 }
+const portraitInputs={size:'quoteSize',zoom:'quoteZoom',leftSpread:'leftSpread',
+ leftBlur:'leftBlur',topSpread:'topSpread',topBlur:'topBlur'};
 function syncPortrait(){
  const q=current().quote;
- for(const key of ['size','zoom']){
-  const input=$(key==='size'?'quoteSize':'quoteZoom');
+ for(const [key,id] of Object.entries(portraitInputs)){
+  const input=$(id);
   input.value=q[key];
   input.nextElementSibling.value=q[key]+'%';
   input.oninput=()=>{
@@ -512,8 +516,8 @@ $('portraitDialog').onclose=()=>{
  preview();
 };
 $('resetPortrait').onclick=()=>{
- const {size,zoom,x,y}=quoteOptions();
- Object.assign(current().quote,{size,zoom,x,y});
+ const defaults=quoteOptions();
+ for(const key of [...Object.keys(portraitInputs),'x','y'])current().quote[key]=defaults[key];
  syncPortrait();reframe();
 };
 let drag;

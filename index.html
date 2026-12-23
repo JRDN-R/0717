@@ -9,11 +9,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Bubble Studio</title>
 <link rel="icon" type="image/svg+xml" href="bubble.svg">
-<link rel="stylesheet" href="style.css?v=3">
-<script defer src="render.js?v=3"></script>
+<link rel="stylesheet" href="style.css?v=4">
+<script defer src="render.js?v=4"></script>
 <script defer src="crop.js?v=3"></script>
 <script defer src="zip.js?v=1"></script>
-<script defer src="app.js?v=3"></script>
+<script defer src="app.js?v=4"></script>
 </head>
 <body>
 <header class="mast">
@@ -160,10 +160,22 @@
     <h2 id="portraitTitle">Quote portrait</h2>
     <button id="resetPortrait" class="btn ghost">Reset</button>
   </div>
-  <p id="portraitHint">Drag the photo to reframe it. Your contact photo stays the same.</p>
+  <p id="portraitHint">Drag to reframe. Zoom out to show more of the photo.</p>
   <canvas id="portraitView" tabindex="0" aria-label="Portrait position" aria-describedby="portraitHint"></canvas>
   <label>Size<input type="range" id="quoteSize" min="70" max="120" step="1"><output for="quoteSize"></output></label>
-  <label>Zoom<input type="range" id="quoteZoom" min="100" max="300" step="1"><output for="quoteZoom"></output></label>
+  <label>Zoom<input type="range" id="quoteZoom" min="35" max="300" step="1"><output for="quoteZoom"></output></label>
+  <div class="fades">
+    <fieldset>
+      <legend>Left fade</legend>
+      <label>Spread<input type="range" id="leftSpread" min="0" max="100"><output for="leftSpread"></output></label>
+      <label>Blur<input type="range" id="leftBlur" min="0" max="100"><output for="leftBlur"></output></label>
+    </fieldset>
+    <fieldset>
+      <legend>Top fade</legend>
+      <label>Spread<input type="range" id="topSpread" min="0" max="100"><output for="topSpread"></output></label>
+      <label>Blur<input type="range" id="topBlur" min="0" max="100"><output for="topBlur"></output></label>
+    </fieldset>
+  </div>
   <button class="btn primary close wide">Done</button>
 </dialog>
 <dialog id="fullDialog" aria-label="Full PNG preview">

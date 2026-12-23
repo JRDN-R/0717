@@ -129,42 +129,81 @@
     return {tint, background, ink, accent};
   }
 
-  // A feathered mask follows the bounds of the portrait. Apply it before
-  // drawing any type, so no amount of pan or zoom can cover the quote.
-  let mask;
-  function portraitMask() {
-    if (mask) return mask;
-    mask = document.createElement('canvas');
-    mask.width = mask.height = 512;
-    const ctx = mask.getContext('2d');
-    const data = ctx.createImageData(512, 512);
-    for (let y = 0; y < 512; y++) {
-      for (let x = 0; x < 512; x++) {
-        const dx = Math.abs((x - 255.5) / 255.5);
-        const dy = Math.abs((y - 255.5) / 255.5);
-        const radius = Math.cbrt(dx**3 + dy**3);
-        const t = Math.min(1, Math.max(0, (1 - radius) / .32));
-        data.data[(y*512+x)*4+3] = Math.round(255 * t*t*(3 - 2*t));
+  // Blur a small, cropped copy so the edge effect also works on browsers
+  // without canvas filters. Only blend it into the selected transition.
+  let soft;
+  function blurEdge(ctx, image, source, w, h, left, spread, strength) {
+    if (!strength) return;
+    soft ??= document.createElement('canvas');
+    const scale = Math.min(320, 2200 / strength) / Math.max(w, h);
+    const cols = soft.width = Math.max(1, Math.round(w * scale));
+    const rows = soft.height = Math.max(1, Math.round(h * scale));
+    const layer = soft.getContext('2d', {willReadFrequently:true});
+    layer.imageSmoothingQuality = 'high';
+    layer.drawImage(image, ...source, 0, 0, cols, rows);
+    const pixels = layer.getImageData(0, 0, cols, rows);
+    const data = pixels.data, tmp = new Uint8ClampedArray(data.length);
+    // Separable five-tap smoothing. Repeat the outside pixels at the bounds
+    // to keep the bottom and right sides solid even at high blur settings.
+    function smooth(src, dst, length, lines, step, stride) {
+      for (let line = 0; line < lines; line++) {
+        for (let i = 0; i < length; i++) {
+          const offset = line*stride + i*step;
+          const a = offset - Math.min(2, i)*step, b = offset - Math.min(1, i)*step;
+          const d = offset + Math.min(1, length-1-i)*step, e = offset + Math.min(2, length-1-i)*step;
+          for (let k = 0; k < 4; k++) {
+            dst[offset+k] = (src[a+k] + 4*src[b+k] + 6*src[offset+k] + 4*src[d+k] + src[e+k]) / 16;
+          }
+        }
       }
     }
-    ctx.putImageData(data, 0, 0);
-    return mask;
+    smooth(data, tmp, cols, rows, 4, cols*4);
+    smooth(tmp, data, rows, cols, cols*4, 4);
+    const band = Math.max(spread, strength / 500);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const t = Math.min(1, (left ? x / cols : y / rows) / band);
+        data[(y*cols+x)*4+3] *= Math.min(1, strength/12) * (1 - t*t*(3 - 2*t));
+      }
+    }
+    layer.putImageData(pixels, 0, 0);
+    ctx.drawImage(soft, 0, 0, w, h);
   }
 
-  function drawPortrait(ctx, image, frame, q) {
-    const {x,y,w,h} = frame;
-    const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight) * q.zoom / 100;
-    const dw = image.naturalWidth * scale, dh = image.naturalHeight * scale;
-    const excessX = dw - w, excessY = dh - h;
+  function fadeEdge(ctx, w, h, left, spread, color) {
+    if (!spread) return;
+    const gradient = ctx.createLinearGradient(0, 0, left ? w*spread : 0, left ? 0 : h*spread);
+    gradient.addColorStop(0, color);
+    gradient.addColorStop(.035, color);
+    gradient.addColorStop(.25, color + 'd7');
+    gradient.addColorStop(.75, color + '28');
+    gradient.addColorStop(1, color + '00');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  function drawPortrait(ctx, image, frame, q, background) {
+    const {scale} = frame;
+    const excessX = Math.max(0, image.naturalWidth * scale - frame.w);
+    const excessY = Math.max(0, image.naturalHeight * scale - frame.h);
+    const source = [excessX*q.x/(100*scale), excessY*q.y/(100*scale), frame.w/scale, frame.h/scale];
+    // Even the widest fades leave an untouched area at the bottom right.
+    const left = (q.leftSpread ?? 28) * .0085, top = (q.topSpread ?? 12) * .0085;
+    // Align the photo and both fade layers to the same whole pixels. A
+    // fractional first row can otherwise leave a hairline above the fade.
+    const ratio = ctx.getTransform().a;
+    const w = Math.round(frame.w * ratio), h = Math.round(frame.h * ratio);
     ctx.save();
-    ctx.translate(x, y);
+    ctx.setTransform(1, 0, 0, 1, ctx.canvas.width - w, ctx.canvas.height - h);
     ctx.beginPath();
     ctx.rect(0, 0, w, h);
     ctx.clip();
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(portraitMask(), 0, 0, w, h);
-    ctx.globalCompositeOperation = 'source-in';
-    ctx.drawImage(image, excessX*q.x/(100*scale), excessY*q.y/(100*scale), w/scale, h/scale, 0, 0, w, h);
+    ctx.drawImage(image, ...source, 0, 0, w, h);
+    blurEdge(ctx, image, source, w, h, true, left, q.leftBlur);
+    blurEdge(ctx, image, source, w, h, false, top, q.topBlur);
+    fadeEdge(ctx, w, h, true, left, background);
+    fadeEdge(ctx, w, h, false, top, background);
     ctx.restore();
     return {excessX, excessY};
   }
@@ -226,7 +265,7 @@
     const date = q.showDate && !isNaN(local.getTime())
       ? local.toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'}) : '';
     const hasCredit = !!(name || date);
-    const left = 136, right = 70, gap = 24;
+    const left = 136, gap = 24;
     const creditHeight = hasCredit ? 31 + (name ? 65 : 0) + (date ? 47 : 0) : 0;
     const space = hasCredit ? 46 : 0;
     ctx.save();
@@ -235,9 +274,17 @@
     // Wide cards reserve a column for the photo. Square cards place it below
     // the quote, alongside the byline. Dense quotes reclaim some photo space.
     function layout(factor) {
-      const w = (square ? 596 : 534) * q.size / 100 * factor;
-      const h = Math.min(square ? 672 : 742, w * (square ? 1.04 : 1.25));
-      const frame = image ? {x: W - right - w, y: square ? H - right - h : (H - h)/2, w, h} : null;
+      let frame = null;
+      if (image) {
+        const boxW = (square ? 666 : 604) * q.size / 100 * factor;
+        const boxH = Math.min(square ? 742 : H, boxW * (square ? 1.04 : 1.25));
+        const scale = Math.max(boxW / image.naturalWidth, boxH / image.naturalHeight) * q.zoom / 100;
+        // Below cover zoom, shrink the visible bounds to the real image.
+        // Always anchor to the corner, never sample outside the contact crop.
+        const w = Math.min(boxW, image.naturalWidth * scale);
+        const h = Math.min(boxH, image.naturalHeight * scale);
+        frame = {x: W - w, y: H - h, w, h, scale};
+      }
       const column = frame ? frame.x - left - gap : W - 2*left;
       const lineWidth = square ? W - 2*left : column;
       const stacked = square && frame;
@@ -251,7 +298,7 @@
     let plan = layout(1);
     if (image && plan.quote.size < 68) plan = layout(Math.max(.7, .7 + .3*plan.quote.size/68));
     const {frame, column, lineWidth, quote, top, rule} = plan;
-    const pan = frame && drawPortrait(ctx, image, frame, q);
+    const pan = frame && drawPortrait(ctx, image, frame, q, colors.background);
     ctx.globalCompositeOperation = 'destination-over';
     ctx.fillStyle = colors.background;
     ctx.fillRect(0, 0, W, H);
