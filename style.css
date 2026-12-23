@@ -64,6 +64,8 @@ input::placeholder,textarea::placeholder{color:#858e9d;opacity:1}
 #style{padding:0 9px;gap:7px}
 #style svg,#expand svg{width:17px}
 .stage{height:clamp(229px,30vh,345px);padding:24px 9%;display:grid;place-items:center;grid-template:100% / 100%;background-color:#e7effd;background-image:radial-gradient(#7596c534 .89px,transparent 1px),radial-gradient(ellipse at 96% 105%,#dee3fc,transparent 72%),linear-gradient(130deg,#eaf3ff,#e1edff);background-size:15px 15px,auto,auto;box-shadow:inset 0 1px 0 #7188ad12,inset 0 -1px 0 #7188ad12;overflow:hidden}
+/* Paper color is preview-only. The bitmap retains its alpha channel. */
+#paper,#portraitView,#full{background-color:white}
 #paper{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:5px;display:block;box-shadow:0 12px 28px #14356514,0 2px 5px #243e6810,0 0 0 1px #3052890b;cursor:zoom-in}
 .actions{padding:13px 21px}
 .segments{display:inline-flex;align-items:center;background:#eff1f5;border-radius:10px;padding:3px;gap:2px}
@@ -79,17 +81,8 @@ input::placeholder,textarea::placeholder{color:#858e9d;opacity:1}
 .quoting .dates{grid-template-columns:1fr}
 .quoting .stage{height:clamp(280px,41vh,440px);padding:22px 5%}
 #quoteTools{padding:8px 21px;box-shadow:0 1px var(--rule)}
-.palette{gap:6px}
-.palette button,.palette label{position:relative;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:20px}
-.palette [data-color=auto]{width:auto;padding:0 10px 0 6px;gap:6px;font-size:13px;background:var(--bg)}
-.palette i,.palette label:before{content:'';display:block;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px #0e24432b}
-.palette [data-color=auto] i{width:22px;height:22px;background:var(--tint,#ebf3fc)}
-.palette [data-color="#192332"] i{background:#192332}
-.palette label:before{background:conic-gradient(#f7708c,#ffc759,#7cdaaa,#5bb6f8,#ac8cff,#f7708c)}
-.palette [aria-pressed=true],.palette label.custom{box-shadow:inset 0 0 0 2px var(--blue);color:#005ebf}
-.palette label.custom:before{background:var(--custom)}
-.palette label:focus-within{outline:3px solid #228afe;outline-offset:2px}
-#quoteColor{opacity:0;position:absolute;inset:0;border:0;padding:0;width:100%;height:100%;cursor:pointer}
+.printInfo{font-size:12px;color:var(--gray);padding:3px 0;line-height:1.45}
+.printInfo strong{display:block;font-size:13px;color:var(--ink);font-weight:600}
 #portrait,#resetPortrait{color:#0565ce;padding:0 6px}
 #portraitDialog{width:min(620px,calc(100% - 24px));padding:14px 18px;max-height:95dvh;overscroll-behavior:contain}
 #portraitHint{margin:0 0 12px;font-size:13px}
@@ -160,7 +153,7 @@ dialog p{font-size:14px;color:var(--gray);line-height:1.55;margin:9px 0 20px}
 progress{width:100%;accent-color:var(--blue)}
 #fullDialog{width:min(1080px,94vw)}
 #full{max-width:100%;max-height:65dvh;display:block;margin:18px auto;box-shadow:0 0 0 1px #edf0f6;object-fit:contain}
-#dimensions{font-size:13px;color:var(--gray)}
+#dimensions{font-size:13px;color:var(--gray);white-space:pre-line}
 #toast{position:fixed;bottom:calc(25px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#1d2939;border-radius:14px;color:white;font-size:14px;display:flex;align-items:center;gap:12px;padding:13px 19px;width:max-content;max-width:93vw;z-index:8;box-shadow:0 6px 30px #1d293923}
 #undo{color:#9ed0ff}
 @media(hover:hover){
@@ -202,7 +195,7 @@ progress{width:100%;accent-color:var(--blue)}
  .card{border-radius:17px}
  .toolbar{padding:4px 10px}
  .stage{height:clamp(183px,25dvh,272px);padding:16px 4%}
- .quoting .stage{height:clamp(188px,56vw,338px);padding:14px 4%}
+ .quoting .stage{height:clamp(226px,73vw,450px);padding:14px 4%}
  .quoting .stage.square{height:clamp(260px,38dvh,376px)}
  #mode{margin:4px 0}
  #quoteTools{padding:5px 12px}
@@ -221,7 +214,6 @@ progress{width:100%;accent-color:var(--blue)}
 }
 @media(max-width:390px){
  #quoteTools{padding-inline:9px;gap:3px}
- .palette{gap:2px}
  #portrait{font-size:13px;gap:4px;padding-inline:3px}
  #format svg,#export svg{display:none}
  .actions{padding-inline:8px}
@@ -231,7 +223,6 @@ progress{width:100%;accent-color:var(--blue)}
 }
 @media(max-width:349px){
  #portrait svg{display:none}
- .palette button,.palette label{width:33px;height:33px}
  .msgHeading{align-items:start;flex-direction:column}
  #originals{min-height:26px}
  h1{font-size:17px}h1 img{width:26px}

@@ -35,10 +35,11 @@ const blank = () => {
 };
 const pad = n => String(n).padStart(2,'0');
 const isQuote = m => m.mode === 'quote';
+const isWide = m => isQuote(m) && m.quote.shape !== 'square';
+const printLabel = wideCard.width+' × '+wideCard.height+' in · '+wideCard.ppi+' ppi';
 function quoteOptions(q = {}){
  const range=(v,min,max,initial)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):initial;
  return {
-  color:typeof q.color==='string' && /^#[0-9a-f]{6}$/i.test(q.color)?q.color.toLowerCase():'',
   shape:q.shape==='square'?'square':'tight',
   showName:q.showName!==false, showDate:q.showDate!==false, showPhoto:q.showPhoto!==false,
   size:range(q.size,70,120,100),zoom:range(q.zoom,35,300,100),
@@ -222,34 +223,18 @@ async function preview(){
  const framing=$('portraitDialog').open;
  if(!framing)ready(false);
  try{
-  const plan=framing?await paint(view,m,1200,rev):await paint($('paper'),m,2550,rev);
+  const plan=framing?await paint(view,m,1100,rev):await paint($('paper'),m,2550,rev);
   if(rev!==renderId)return;
   portraitPlan=plan;
   if(framing)return;
   const style=styleFor(m);
   const stamp=isQuote(m)?(style.showDate?formatDate(m.date):''):(p.showTime?formatDate(m.date)+' '+m.time:'');
   $('paper').setAttribute('aria-label',[style.showName?who.name:'',stamp,m.text].filter(Boolean).join(' '));
-  if(plan)$('quoteTools').style.setProperty('--tint',plan.colors.tint);
   ready(!!m.text.trim());
  }catch(err){if(rev===renderId)toast(err.message)}
 }
 function segments(id,val){
  for(const btn of $(id).querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.value===val));
-}
-function syncColor(){
- const color=current().quote.color;
- let custom=!!color;
- each('.palette button',b=>{
-  const on=b.dataset.color===(color||'auto');
-  b.setAttribute('aria-pressed',String(on));
-  if(on)custom=false;
- });
- const picker=$('quoteColor');
- picker.parentElement.classList.toggle('custom',custom);
- if(custom){
-  picker.value=color;
-  picker.parentElement.style.setProperty('--custom',color);
- }
 }
 function syncMode(){
  const m=current(),quote=isQuote(m),style=styleFor(m);
@@ -265,7 +250,7 @@ function syncMode(){
  $('clock').hidden=quote;
  $('quoteTools').hidden=!quote;
  $('portrait').hidden=!quote||!style.showPhoto||!contact(m).photo;
- if(quote)syncColor();
+ if(quote)$('quoteSizeLabel').textContent=isWide(m)?printLabel:'Square';
 }
 function syncContact(){
  const m=current(),one=scope==='one',who=one?contact(m):p;
@@ -476,13 +461,6 @@ for(const key of ['showName','showTime','showPhoto'])$(key).onchange=()=>{
  styleFor(current())[styleKey(key)]=$(key).checked;syncMode();preview();edited();
 };
 
-function setBackground(color){
- current().quote.color=color;
- syncColor();preview();edited();
-}
-each('.palette button',b=>b.onclick=()=>setBackground(b.dataset.color==='auto'?'':b.dataset.color));
-$('quoteColor').oninput=$('quoteColor').onchange=e=>setBackground(e.target.value);
-
 // Keep just a framing transform per quote. The contact photo is shared with
 // its iMessage and every preview/export is drawn from the same source.
 const view=$('portraitView');
@@ -560,8 +538,11 @@ function filename(m,i){
  return [String(i+1).padStart(3,'0'),safe(contact(m).name),m.date,isQuote(m)?'Quote':m.time.replace(':','')].filter(Boolean).join('-')+'.png';
 }
 const blobOf=c=>new Promise((ok,fail)=>c.toBlob(b=>b?ok(b):fail(Error('Could not create the PNG. Try a shorter message.')),'image/png'));
+// Keep this synchronous for the iOS share sheet's user gesture.
 function imageFile(){
- return new File([bytes($('paper').toDataURL('image/png').split(',')[1])],filename(current(),p.selected),{type:'image/png'});
+ const m=current(),data=bytes($('paper').toDataURL('image/png').split(',')[1]);
+ const png=isWide(m)?printPng(data,wideCard.ppi):data;
+ return new File([png],filename(m,p.selected),{type:'image/png'});
 }
 function bytes(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
 $('png').onclick=$('saveLarge').onclick=()=>{
@@ -580,11 +561,14 @@ $('share').onclick=async()=>{
 $('paper').onclick=$('expand').onclick=()=>{
  if(!previewReady)return;
  const c=$('paper');
- $('full').src=c.toDataURL('image/png');
- $('dimensions').textContent=c.width+' × '+c.height+' px';
+ $('full').src=URL.createObjectURL(imageFile());
+ $('dimensions').textContent=(isWide(current())?printLabel+'\n':'')+c.width+' × '+c.height+' px';
  $('fullDialog').showModal();
 };
-$('fullDialog').onclose=()=>$('full').removeAttribute('src');
+$('fullDialog').onclose=()=>{
+ URL.revokeObjectURL($('full').src);
+ $('full').removeAttribute('src');
+};
 let job=0,archive;
 $('batch').onclose=()=>{job++;archive=null};
 $('export').onclick=async()=>{
@@ -602,7 +586,8 @@ $('export').onclick=async()=>{
    if(tx!==job)throw Error('Canceled');
    const {m,i}=items[j];
    await paint(canvas,m,2550);
-   const blob=await blobOf(canvas);
+   let blob=await blobOf(canvas);
+   if(isWide(m))blob=printPng(new Uint8Array(await blob.arrayBuffer()),wideCard.ppi);
    if(tx!==job)throw Error('Canceled');
    progress.value=j+1;$('progress').textContent=(j+1)+' of '+count;
    canvas.width=canvas.height=1;

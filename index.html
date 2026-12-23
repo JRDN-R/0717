@@ -9,11 +9,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Bubble Studio</title>
 <link rel="icon" type="image/svg+xml" href="bubble.svg">
-<link rel="stylesheet" href="style.css?v=4">
-<script defer src="render.js?v=4"></script>
+<link rel="stylesheet" href="style.css?v=5">
+<script defer src="render.js?v=5"></script>
 <script defer src="crop.js?v=3"></script>
-<script defer src="zip.js?v=1"></script>
-<script defer src="app.js?v=4"></script>
+<script defer src="zip.js?v=5"></script>
+<script defer src="app.js?v=5"></script>
 </head>
 <body>
 <header class="mast">
@@ -61,12 +61,7 @@
         <canvas id="paper" width="1275" height="360" role="img" aria-label="PNG preview"></canvas>
       </div>
       <div id="quoteTools" class="bar" hidden>
-        <div class="flex palette" role="group" aria-label="Quote background">
-          <button data-color="auto" title="Match the photo" aria-label="Automatic background"><i></i>Auto</button>
-          <button data-color="#ffffff" title="White" aria-label="White background"><i></i></button>
-          <button data-color="#192332" title="Midnight" aria-label="Midnight background"><i></i></button>
-          <label title="Custom background"><input type="color" id="quoteColor" aria-label="Custom background color" value="#fcf1de"></label>
-        </div>
+        <div class="printInfo"><strong id="quoteSizeLabel"></strong>Transparent PNG</div>
         <button id="portrait" class="btn ghost" data-icon="crop" aria-haspopup="dialog">Portrait</button>
       </div>
       <div class="bar actions">

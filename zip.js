@@ -7,14 +7,41 @@
     return n;
   });
 
-  async function checksum(blob) {
+  function checksum(bytes) {
     let crc = -1;
-    const bytes = new Uint8Array(await blob.arrayBuffer());
     for (let i = 0; i < bytes.length; i++) {
       crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 255];
     }
     return (crc ^ -1) >>> 0;
   }
+
+  // A canvas encoder may omit the PNG density or supply a screen density.
+  // Replace its pHYs chunk, or add one before IDAT, without changing pixels.
+  window.printPng = function (bytes, ppi) {
+    const chunk = new Uint8Array(21);
+    const out = new DataView(chunk.buffer);
+    const ppm = Math.round(ppi / .0254);
+    out.setUint32(0, 9);
+    chunk.set(utf8.encode('pHYs'), 4);
+    out.setUint32(8, ppm);
+    out.setUint32(12, ppm);
+    chunk[16] = 1; // Metres
+    out.setUint32(17, checksum(chunk.subarray(4, 17)));
+
+    const png = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let pos = 8; pos + 12 <= bytes.length;) {
+      const end = pos + png.getUint32(pos) + 12;
+      if (end > bytes.length) break;
+      const type = png.getUint32(pos + 4);
+      const density = type === 0x70485973; // pHYs
+      if (density || type === 0x49444154) { // IDAT
+        return new Blob([bytes.subarray(0, pos), chunk, bytes.subarray(density ? end : pos)],
+          {type: 'image/png'});
+      }
+      pos = end;
+    }
+    throw new Error('Could not set the PNG print size.');
+  };
 
   window.makePngZip = async function (count, getEntry) {
     if (!Number.isInteger(count) || count < 0 || count >= 65535) {
@@ -42,7 +69,7 @@
       local.setUint16(6, 0x0800, true); // UTF-8 filename
       local.setUint16(10, time, true);
       local.setUint16(12, date, true);
-      local.setUint32(14, await checksum(blob), true);
+      local.setUint32(14, checksum(new Uint8Array(await blob.arrayBuffer())), true);
       local.setUint32(18, blob.size, true);
       local.setUint32(22, blob.size, true);
       local.setUint16(26, filename.length, true);

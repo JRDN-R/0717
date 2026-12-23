@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const WIDTH = 1275;
+  const wideCard = window.wideCard = Object.freeze({width: 5.5, height: 4.25, ppi: 300});
   const FONT = '-apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", Arial, "Inter", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"';
   const segmenter = typeof Intl.Segmenter === 'function'
     ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
@@ -82,8 +83,7 @@
     ctx.restore();
   }
 
-  // Sample a small copy once per decoded contact, favoring colorful areas over
-  // highlights and shadows. Only the ink and paper change, never the photo.
+  // Pick a color for the byline rule from the contact photo.
   const paletteCache = new WeakMap();
   function photoColor(image) {
     if (!image) return [23, 105, 156];
@@ -112,21 +112,10 @@
     return color;
   }
 
-  function palette(image, custom) {
+  function ruleColor(image) {
     const rgb = photoColor(image);
-    const hex = arr => '#' + arr.map(c => Math.round(c).toString(16).padStart(2,'0')).join('');
-    const tint = hex(rgb.map(c => 255 * .92 + c * .08));
-    const background = custom || tint;
-    const [r,g,b] = background.slice(1).match(/../g).map(s => {
-      const f = parseInt(s, 16) / 255;
-      return f < .04045 ? f / 12.92 : ((f + .055) / 1.055) ** 2.4;
-    });
-    const light = .2126*r + .7152*g + .0722*b;
-    const dark = light < .179;
-    const ink = dark ? '#ffffff' : light < .21 ? '#000000' : '#101011';
     const peak = Math.max(...rgb);
-    const accent = hex(rgb.map(c => dark ? 177 + 78*c/peak : 112*c/peak));
-    return {tint, background, ink, accent};
+    return 'rgb(' + rgb.map(c => Math.round(112*c/peak)).join(',') + ')';
   }
 
   // Blur a small, cropped copy so the edge effect also works on browsers
@@ -170,19 +159,19 @@
     ctx.drawImage(soft, 0, 0, w, h);
   }
 
-  function fadeEdge(ctx, w, h, left, spread, color) {
+  function fadeEdge(ctx, w, h, left, spread) {
     if (!spread) return;
     const gradient = ctx.createLinearGradient(0, 0, left ? w*spread : 0, left ? 0 : h*spread);
-    gradient.addColorStop(0, color);
-    gradient.addColorStop(.035, color);
-    gradient.addColorStop(.25, color + 'd7');
-    gradient.addColorStop(.75, color + '28');
-    gradient.addColorStop(1, color + '00');
+    gradient.addColorStop(0, '#000');
+    gradient.addColorStop(.035, '#000');
+    gradient.addColorStop(.25, '#000000d7');
+    gradient.addColorStop(.75, '#00000028');
+    gradient.addColorStop(1, '#00000000');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
   }
 
-  function drawPortrait(ctx, image, frame, q, background) {
+  function drawPortrait(ctx, image, frame, q) {
     const {scale} = frame;
     const excessX = Math.max(0, image.naturalWidth * scale - frame.w);
     const excessY = Math.max(0, image.naturalHeight * scale - frame.h);
@@ -202,8 +191,10 @@
     ctx.drawImage(image, ...source, 0, 0, w, h);
     blurEdge(ctx, image, source, w, h, true, left, q.leftBlur);
     blurEdge(ctx, image, source, w, h, false, top, q.topBlur);
-    fadeEdge(ctx, w, h, true, left, background);
-    fadeEdge(ctx, w, h, false, top, background);
+    // Attenuate alpha directly so the edges blend into any paper color.
+    ctx.globalCompositeOperation = 'destination-out';
+    fadeEdge(ctx, w, h, true, left);
+    fadeEdge(ctx, w, h, false, top);
     ctx.restore();
     return {excessX, excessY};
   }
@@ -253,12 +244,12 @@
   function paintQuote(canvas, message, settings, image, width) {
     const q = message.quote;
     const square = q.shape === 'square';
-    const W = 1536, H = square ? W : 864;
-    canvas.width = square ? width : Math.ceil(width / 16) * 16;
-    canvas.height = canvas.width * H / W;
+    // Lay out Wide in the card's 22:17 aspect ratio, including during framing.
+    const W = 1536, H = square ? W : W * wideCard.height / wideCard.width;
+    canvas.width = square ? width : Math.min(width, wideCard.width * wideCard.ppi);
+    canvas.height = Math.round(canvas.width * H / W);
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Could not allocate the preview. Try closing other tabs.');
-    const colors = palette(image, q.color);
     const text = quotedText(message.text);
     const name = q.showName ? settings.name.trim() : '';
     const local = new Date(message.date + 'T12:00');
@@ -298,22 +289,18 @@
     let plan = layout(1);
     if (image && plan.quote.size < 68) plan = layout(Math.max(.7, .7 + .3*plan.quote.size/68));
     const {frame, column, lineWidth, quote, top, rule} = plan;
-    const pan = frame && drawPortrait(ctx, image, frame, q, colors.background);
-    ctx.globalCompositeOperation = 'destination-over';
-    ctx.fillStyle = colors.background;
-    ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = 'source-over';
+    const pan = frame && drawPortrait(ctx, image, frame, q);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = colors.ink;
+    ctx.fillStyle = '#101011';
     quoteFont(ctx, quote.size);
     quote.lines.forEach((line,i) => {
       ctx.fillText(line, left, top + (.88 + i * 1.08) * quote.size, lineWidth);
     });
     if (hasCredit) {
-      ctx.fillStyle = colors.accent;
+      ctx.fillStyle = ruleColor(image);
       ctx.fillRect(left + 2, rule, 110, 6);
-      ctx.fillStyle = colors.ink;
+      ctx.fillStyle = '#101011';
       let y = rule + 31;
       if (name) {
         font(ctx, 54, 700);
@@ -326,7 +313,7 @@
       }
     }
     ctx.restore();
-    return {colors, pan, width: W, height: H};
+    return {pan, width: W, height: H};
   }
 
   window.paintMessage = function(canvas, message, settings, image, width = 2550) {
@@ -359,8 +346,6 @@
       Math.sqrt(10000000 / (WIDTH * fullH)));
     canvas.width = Math.max(1, Math.round(WIDTH * scale));
     canvas.height = Math.max(1, Math.round(fullH * scale));
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.save();
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.scale(scale * contentScale, scale * contentScale);
